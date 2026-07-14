@@ -1,183 +1,293 @@
-# Bengaluru Civic Performance Intelligence Platform
+# Bengaluru Urban Intelligence Platform
 
-An AI-powered governance analytics website that evaluates civic service performance across Bengaluru using public grievance data, predicts emerging issues, and identifies where government intervention is most needed.
-
----
-
-## Overview
-
-Thousands of complaints are filed with BBMP every month across categories like roads, garbage, streetlights, and drainage. Yet there is no publicly accessible system that asks the harder questions: which departments are consistently underperforming? Which wards are improving over time? Where should the city direct additional maintenance resources?
-
-This platform answers those questions. It turns five years of public grievance data (2020–2025) into an interactive decision-support website with ward-level maps, department rankings, trend analysis, complaint forecasting, and an AI assistant that explains the evidence behind every score.
-
-> **Note on administrative context:** This project uses the pre-September 2025 BBMP 198-ward structure, which matches the ward tagging in the underlying grievance dataset. Bengaluru's governance was restructured into the Greater Bengaluru Authority (GBA) and five new corporations in late 2025. Adapting this platform to the new 369-ward GBA structure is a natural next step once corresponding open data becomes available.
+A decision-support website that measures how well Bengaluru's neighbourhoods are served — by schools, hospitals, transport, parks, and civic services — and recommends where the city should invest next.
 
 ---
 
-## Website Pages
+## What this is
 
-| Page | Description |
+Bengaluru has thousands of open datasets and no easy way to make sense of them together. This platform brings four things into one place:
+
+**Livability.** At a glance, how good is life in this ward — a single score blending how well it's served and how well it's governed.
+**Foresight.** Which wards are on track to become underserved?
+**Recommendation.** If the city can build five new schools and two hospitals, where should they go?
+**Understanding.** An AI assistant that explains any score using the real evidence behind it.
+
+The site is built for urban planners, journalists, researchers, NGOs, and any citizen who wants to understand their city with evidence rather than anecdote.
+
+> **A note on Bengaluru's ward system.** This project uses the pre-September 2025 BBMP 198-ward structure, which matches the underlying grievance and demographic data. Bengaluru was restructured into the Greater Bengaluru Authority (GBA) with 369 wards across five corporations in late 2025. Migrating to the new structure is a natural next step once corresponding open data becomes available.
+
+---
+
+## The four modules
+
+### 1. Livability Score
+The map's default view. Every ward gets one headline score out of 100, giving a quick citywide read on how good life is there. It's a simple, clearly-labelled blend of two independently-computed scores underneath:
+
+- **Accessibility Score** — how easy it is to reach schools, hospitals, public transport, and parks, normalised by population so large wards don't win by default
+- **Governance Score** — how well civic services are actually running there, based on five years of public grievance data (2020–2025), including department rankings, resolution rates, and trend analysis over time
+
+Users can toggle from the blended Livability view into either component on its own — the map never hides the two numbers behind the headline score. Click any ward to see the full breakdown.
+
+### 2. Foresight
+A model that flags which wards are most likely to fall behind on infrastructure over the next few years, based on population growth trends and current service levels. Presented as a risk indicator, not a prediction.
+
+### 3. Recommendation Engine
+The signature feature. Tell the platform how much you have to spend — *"five schools, two hospitals, three parks, one metro station"* — and it suggests where to place them to maximise the reduction in average travel time citywide. Results are shown on the map with the reasoning behind each choice. This runs on the Accessibility Score's underlying data, not the blended Livability number — see Scoring methodology below for why.
+
+### 4. AI Assistant
+A chat interface that explains any ward's scores in plain language, grounded in the platform's real computed metrics rather than guesses.
+
+---
+
+## Website structure
+
+Everything is organised around one interactive map with layered information. The whole experience should feel like using a tool, not reading a report.
+
+| Page | Purpose |
 |---|---|
-| `/` | Homepage — project overview, key stats, navigation |
-| `/map` | Interactive ward map coloured by governance score |
-| `/departments` | Department performance rankings and resolution times |
-| `/trends` | Time-series charts of complaint volumes and categories |
-| `/forecast` | ML-based complaint volume and resolution time predictions |
-| `/anomalies` | Automatically flagged unusual complaint spikes |
-| `/assistant` | AI chat interface for natural language governance queries |
-| `/methodology` | Data sources, scoring formula, and known limitations |
+| `/` | Homepage — a single evocative hook, then a clear entry into each module |
+| `/map` | The main map. Opens on Livability by default, with toggles for Accessibility, Governance, Foresight, and Recommendation views |
+| `/ward/[id]` | Deep-dive on a single ward — all four modules for that ward on one page |
+| `/compare` | Side-by-side comparison of any two wards |
+| `/departments` | Department performance rankings from governance data |
+| `/anomalies` | Currently flagged governance anomalies |
+| `/assistant` | Natural language Q&A grounded in real ward metrics |
+| `/methodology` | Data sources, scoring formulas, and known limitations |
 
 ---
 
-## Features
+## Design direction
 
-### 1. Interactive Ward Map
-Colour-coded map of all 198 BBMP wards based on overall governance score. Clicking a ward shows its complaint volume, most common complaint categories, resolution rate, and governance score breakdown.
+The platform is going to be looked at, not just used — so the visual identity matters. A few principles guiding the design:
 
-### 2. Department Performance Rankings
-Ranks civic departments (Roads, Garbage, Streetlights, Drainage, etc.) by average resolution time and complaint volume. Updated for each time period selected.
+**One map, many views.** The map is the hero. Everything else supports it. Users spend most of their time on `/map`, so it needs to feel spacious, responsive, and legible.
 
-### 3. Trends Analysis
-Time-series charts showing which complaint categories are rising or falling, which wards are improving, and which departments have deteriorated over time.
+**Restrained palette, high signal.** Neutral background, muted UI chrome, and one accent colour used for emphasis. When ward colours carry actual meaning (a governance score, an accessibility rank), they need room to speak — that means no visual noise around them.
 
-### 4. AI Governance Assistant
-A chat interface powered by the Claude API. The assistant answers natural language questions like:
-- *"Which wards require immediate intervention?"*
-- *"Why does Ward 145 have a poor governance score?"*
-- *"Which department has improved the most this year?"*
+**Typography does the heavy lifting.** A characterful display face for headlines and ward names paired with a clean, technical sans-serif for data and body text. Numbers should feel confident, not decorative.
 
-All answers are grounded in the platform's computed metrics — the assistant explains the evidence rather than guessing.
+**Show the evidence, not just the score.** Every score has a "why" — a small breakdown, a data provenance tag, a link to methodology. Users should never feel like they're being asked to trust a black box.
 
-### 5. Complaint Forecasting (ML)
-Predicts expected complaint volumes for the next month per ward and category, using historical complaint data, month/season, and ward as inputs. Also predicts expected resolution time for a given complaint type, department, ward, and month — with plain-language explanations of what is driving each prediction.
+**Motion where it earns its place.** Map interactions (hover, click, layer transitions) get thoughtful micro-animations. Nothing else does. Reduced motion is respected throughout.
 
-### 6. Anomaly Detection
-Automatically flags ward-category combinations where complaint volume is significantly higher than the historical baseline for that period. For example: *"Garbage complaints up 220% this week in Ward 87."*
+**Mobile matters.** Journalists and citizens will open this on a phone. The map, the ward deep-dive, and the assistant all need to work well below 400px.
 
 ---
 
-## Data Sources
+## Data sources
 
-| Dataset | Source | Coverage | Notes |
+| Dataset | Source | Coverage | Used for |
 |---|---|---|---|
-| BBMP Grievance Data | [OpenCity](https://data.opencity.in/dataset/bbmp-grievances-data) | 2020 – June 2025 | Core dataset. Columns: Complaint ID, Category, Sub Category, Date, Ward Name, Status, Staff Remarks |
-| Ward Boundaries (GeoJSON) | [DataMeet Municipal Spatial Data](http://projects.datameet.org/Municipal_Spatial_Data/bangalore/) | 198 wards | Used for all map rendering |
-| Bengaluru Rainfall | [OpenCity / IMD](https://data.opencity.in/dataset?organization=india-meteorological-department) | 1901 – 2025 | Optional. Monthly citywide figures used as a seasonal variable in forecasting |
-| BBMP Ward-wise Public Goods | [OpenCity](https://data.opencity.in/dataset/bbmp-ward-wise-public-goods-data) | 198 wards | Roads, streetlights, parks, lakes per ward. Used to contextualise governance scores |
+| BBMP Grievance Data | [OpenCity](https://data.opencity.in/dataset/bbmp-grievances-data) | 2020 – June 2025 | Governance module |
+| Ward Boundaries (GeoJSON) | [DataMeet Municipal Spatial Data](http://projects.datameet.org/Municipal_Spatial_Data/bangalore/) | 198 wards | All map rendering |
+| Schools, hospitals, parks, bus stops | OpenStreetMap via Overpass API | Bengaluru citywide | Accessibility module |
+| Metro station locations | Namma Metro / OpenStreetMap | All operational stations | Accessibility module |
+| Ward-level population | 2011 Census + growth estimates | 198 wards | Score normalisation, Foresight module |
+| BBMP Ward-wise Public Goods | [OpenCity](https://data.opencity.in/dataset/bbmp-ward-wise-public-goods-data) | 198 wards | Contextual reference for Governance module |
 
-### Known Data Limitations
-- Grievance data ends June 2025 — approximately one year stale at time of launch
-- No explicit resolution-time field in the raw data; resolution patterns are inferred from complaint status and staff remarks
-- Population data is from the 2011 Census (the next Indian census is in progress with results expected 2027–28); ward-level figures have been forward-estimated using growth rates
-- All data uses the old 198-ward BBMP structure, not the current GBA 369-ward system
+### Known limitations
+- Grievance data ends June 2025 — roughly a year stale at launch
+- No explicit resolution-time field; resolution patterns inferred from complaint status
+- Population data is 2011 Census with forward-estimated growth (the next Indian Census results are not expected until 2027–28)
+- All modules use the old 198-ward BBMP structure, not the current GBA 369-ward system
 
 ---
 
-## Governance Scoring Methodology
+## Scoring methodology
 
-Each ward receives a **Governance Score** out of 100, calculated from three components:
+### Accessibility Score (0–100)
+Per ward, per category (Schools, Hospitals, Transport, Parks):
+- Count of facilities within the ward, plus count within reasonable walking/driving distance
+- Normalised against ward population (e.g., schools per 10,000 residents)
+- Combined into a category score with documented weights
+- Overall Accessibility Score is a weighted combination of category scores
+
+### Governance Score (0–100)
+Per ward:
 
 | Component | Weight | Description |
 |---|---|---|
-| Resolution Rate | 40% | Percentage of complaints marked resolved within a reasonable timeframe |
-| Complaint Volume (normalised) | 30% | Complaints per 10,000 estimated residents — higher volume penalises the score |
-| Trend Direction | 30% | Whether the ward's resolution rate is improving or worsening over the past 6 months |
+| Resolution Rate | 40% | Percentage of complaints marked resolved within a reasonable window |
+| Complaint Volume (normalised) | 30% | Complaints per 10,000 estimated residents |
+| Trend Direction | 30% | Whether resolution rate is improving or worsening over the past 6 months |
 
-The full formula and per-component breakdowns are documented on the `/methodology` page of the website.
+### Livability Score (0–100)
+A simple average of the ward's Accessibility Score and Governance Score, shown as the map's default view for a quick citywide read.
 
----
+**Why it's kept as a simple, clearly-labelled average rather than the "real" score:** two wards can land on the same Livability Score for opposite reasons — one held back by poor governance despite good access, the other underserved despite being well-run. The blend is genuinely useful for a first glance, but it isn't where the analytical value of this platform lives, so it's never used as an input anywhere else in the system:
 
-## ML Components
+- The **Recommendation Engine** runs on the Accessibility Score's underlying facility and population data directly, not the blend — placement decisions need to be about actual service gaps, not a number that could be low for governance reasons instead
+- The **Foresight module** runs on population growth and current infrastructure levels, independent of the Governance Score, since governance data is far more recent and volatile than the accessibility data it would otherwise be blended with
 
-### Complaint Volume Forecasting
-- **Model type:** Time-series regression
-- **Inputs:** Ward, complaint category, month, season (monsoon / non-monsoon)
-- **Output:** Predicted complaint count for next month
-- **Validation:** Trained on 2020–2023 data, validated on 2024 data
+Every ward page shows the Livability Score alongside its two components immediately — never on its own — so the "why" is always one glance away, in line with the platform's transparency principle below.
 
-### Resolution Time Prediction
-- **Model type:** Regression with feature importance (SHAP)
-- **Inputs:** Complaint type, department, ward, month
-- **Output:** Predicted resolution time in days, plus plain-language explanation
-- **Example output:** *"Road complaints in this ward during monsoon season have historically taken longer to resolve due to higher complaint volumes and limited maintenance capacity in this period."*
-
-### Anomaly Detection
-- **Method:** Statistical baseline per ward-category-month combination; flags anything more than 2 standard deviations above the baseline
-- **Output:** Ranked list of current anomalies with percentage deviation from baseline
+Full formulas and per-component breakdowns live on the `/methodology` page.
 
 ---
 
-## Tech Stack
+## The Recommendation Engine
 
-| Layer | Technology |
+This is the flagship feature and the thing that makes the platform more than a dashboard.
+
+**Input.** The user specifies a budget in facilities: *e.g., 5 schools, 2 hospitals, 3 parks, 1 metro station.*
+
+**Output.** A map showing recommended placements, ranked by how much each placement reduces average distance-to-nearest-facility across the city, with a plain-language explanation for each choice.
+
+**Approach.** For each facility type, candidate locations are restricted to currently underserved wards, based on the Accessibility Score's underlying data (not the blended Livability Score — see Scoring methodology above for why). The engine then evaluates combinations by measuring how much average citywide travel time drops with each proposed placement. This is closer to operations research than machine learning, and that's a feature — the results are interpretable, defensible, and grounded in real geography.
+
+---
+
+## The Foresight module
+
+Uses population density growth trends and current infrastructure levels to flag wards likely to become underserved over the next few years. Displayed as a risk indicator overlay on the map, with clear language explaining what the risk score represents and what its limitations are.
+
+---
+
+## The AI Assistant
+
+A chat interface powered by the Claude API. It answers natural language questions like:
+- *"Which ward has the worst access to hospitals?"*
+- *"Why is Ward 152 flagged as at-risk?"*
+- *"Compare Whitefield and Indiranagar on public transport."*
+- *"Where would you build a new hospital and why?"*
+
+Every answer is grounded in the platform's actual computed metrics. The assistant explains the evidence rather than guessing.
+
+---
+
+## Tech stack
+
+| Layer | Choice |
 |---|---|
 | Frontend | HTML / CSS / JavaScript |
 | Maps | Leaflet.js |
-| Charts | Chart.js or Recharts |
-| Backend | Python (Flask or FastAPI) |
-| ML | scikit-learn, pandas |
-| Explainability | SHAP |
+| Charts | Chart.js |
+| Backend | Python (Flask or FastAPI — TBD) |
+| Data / ML | pandas, scikit-learn |
 | AI Assistant | Claude API (claude-sonnet-4-6) |
 | Hosting | Vercel (frontend) + Render or Railway (backend) |
 
+---
 
-## Build Plan
+## Project structure
 
-### Phase 1 — Data Collection & Map Foundation (Weeks 1–2)
-- Download and merge grievance CSVs (2020–2025) into one clean dataset
-- Resolve ward-name inconsistencies between grievance data and boundary file
-- Build base Leaflet map with 198 ward boundaries
-- Design map/data layer to be reusable across both this project and Project 1
-
-**Deliverable:** Clean grievance dataset + working base map
-
-### Phase 2 — Scoring & Department Rankings (Weeks 2–3)
-- Calculate governance score per ward
-- Calculate average resolution time and complaint volume per department
-- Connect scores to the ward map (colour coding + click popups)
-- Build department rankings table page
-
-**Deliverable:** Live map coloured by governance score + department leaderboard
-
-### Phase 3 — Trends Page (Weeks 3–4)
-- Build time-series charts: complaints per month per category
-- Identify improving and worsening wards and departments
-- Add time period selector to the frontend
-
-**Deliverable:** Working trends page
-
-### Phase 4 — AI Assistant (Weeks 4–5)
-- Integrate Claude API on the backend
-- Build prompt structure that grounds answers in computed ward metrics
-- Build chat interface on the frontend
-- Test and refine against sample questions
-
-**Deliverable:** Working AI assistant grounded in real governance data
-
-### Phase 5 — Forecasting Models (Weeks 5–6.5)
-- Train complaint volume forecasting model; validate on held-out 2024 data
-- Train resolution time prediction model with SHAP explainability
-- Build forecasting page with plain-language prediction explanations
-
-**Deliverable:** Forecasting page with explained predictions
-
-### Phase 6 — Anomaly Detection (Weeks 6.5–7.5)
-- Build statistical baseline per ward-category-month
-- Flag anomalies exceeding threshold
-- Build anomalies page
-
-**Deliverable:** Live anomaly feed
-
-### Phase 7 — Polish & Launch (Weeks 7.5–8.5)
-- UI cleanup across all pages
-- Write methodology and limitations page
-- Deploy frontend and backend
-- Record demo video
-
-**Deliverable:** Publicly accessible website with a shareable URL
+```
+bengaluru-urban-intelligence/
+│
+├── data/
+│   ├── raw/                  # Original downloaded datasets
+│   ├── processed/            # Cleaned, merged datasets
+│   └── boundaries/           # Ward boundary GeoJSON
+│
+├── notebooks/
+│   ├── 01_data_cleaning.ipynb
+│   ├── 02_accessibility_scoring.ipynb
+│   ├── 03_governance_scoring.ipynb
+│   ├── 04_foresight_model.ipynb
+│   ├── 05_recommendation_engine.ipynb
+│   └── 06_anomaly_detection.ipynb
+│
+├── backend/
+│   ├── app.py                # API routes
+│   ├── scoring.py            # Accessibility, Governance, and Livability calculations
+│   ├── recommender.py        # Recommendation engine
+│   ├── foresight.py          # Risk model
+│   └── assistant.py          # Claude API integration
+│
+├── frontend/
+│   ├── index.html            # Homepage
+│   ├── map.html              # Main interactive map
+│   ├── ward.html             # Ward deep-dive template
+│   ├── compare.html          # Ward comparison
+│   ├── departments.html      # Civic performance rankings
+│   ├── anomalies.html        # Flagged anomalies
+│   ├── assistant.html        # AI chat interface
+│   ├── methodology.html      # Data + formulas
+│   ├── css/
+│   └── js/
+│
+└── README.md
+```
 
 ---
 
+## Build plan
+
+The build is sequenced so the map foundation is solid before any module is layered on top. Modules are built in order of dependency, not complexity.
+
+### Phase 1 — Foundation (Weeks 1–2)
+Set up the shared infrastructure both modules depend on.
+- Download ward boundary GeoJSON (198 wards, DataMeet)
+- Download grievance CSVs (2020–2025, OpenCity), clean and merge
+- Pull schools, hospitals, parks, bus stops, metro stations from OpenStreetMap
+- Get 2011 census population data merged to ward boundaries
+- Build base Leaflet map with ward outlines, hover, and click
+- Set up backend project skeleton and data-loading endpoints
+
+**Deliverable:** Clean datasets in place. Base map renders 198 wards with a working ward-click interaction.
+
+### Phase 2 — Accessibility module (Weeks 2–4)
+- Calculate Accessibility Scores per ward
+- Add score-based ward colouring to the map (as a toggle layer, not yet the default)
+- Build ward deep-dive page with score breakdowns
+- Build compare-two-wards page
+
+**Deliverable:** Users can click any ward and see how well-served it is.
+
+### Phase 3 — Governance module (Weeks 4–5.5)
+- Calculate Governance Scores per ward
+- Add governance layer toggle to the map
+- Build department rankings page
+- Build anomaly detection and the anomalies page
+- Calculate the Livability Score (average of Accessibility and Governance) and make it the map's default view, with the two components always one click away on the ward deep-dive page
+
+**Deliverable:** The map opens on Livability by default, with Accessibility and Governance available as toggles underneath.
+
+### Phase 4 — AI Assistant (Weeks 5.5–6.5)
+- Wire up Claude API on the backend
+- Design prompt structure that grounds answers in ward metrics
+- Build chat interface with a clean, non-generic design
+- Test and refine against a set of sample questions
+
+**Deliverable:** Working assistant that explains scores using real data.
+
+### Phase 5 — Foresight (Weeks 6.5–7.5)
+- Build risk model using population growth trends and current service levels
+- Add risk overlay to the map
+- Write clear "what this means" explanations for each flag
+
+**Deliverable:** Foresight overlay is live on the map.
+
+### Phase 6 — Recommendation Engine (Weeks 7.5–9)
+- Build placement optimisation logic per facility type
+- Build the input UI (facility budget selector)
+- Show recommended placements on the map with per-placement rationale
+
+**Deliverable:** The signature feature is live.
+
+### Phase 7 — Polish and launch (Weeks 9–10)
+- Design pass across every page (see Design direction above)
+- Methodology page with all formulas, data provenance, and limitations
+- Responsive fixes down to mobile
+- Deploy frontend and backend
+- Record a short demo walkthrough
+
+**Deliverable:** A live URL you can share.
+
+---
+
+## Team
+
+Two people. General split:
+
+**Person A — Data, backend, ML.** Data cleaning and merging, scoring logic, recommendation engine, foresight model, anomaly detection, Claude API integration, backend routes.
+
+**Person B — Frontend, maps, design.** Leaflet map and interactions, page layouts, chat interface, ward deep-dive, comparison views, visual design and mobile responsiveness.
+
+Both contribute to Phase 7 polish and deployment. Design decisions are made jointly, since consistency across pages matters more than any individual page.
+
+---
 
 ## Status
 
@@ -187,6 +297,6 @@ The full formula and per-component breakdowns are documented on the `/methodolog
 
 ## Acknowledgements
 
-- Grievance data sourced from [OpenCity](https://data.opencity.in), a nonprofit urban data initiative
-- Ward boundaries from [DataMeet](http://projects.datameet.org/Municipal_Spatial_Data/bangalore/), a community of open data enthusiasts in India
-- Rainfall data sourced from the India Meteorological Department via OpenCity
+- Grievance data from [OpenCity](https://data.opencity.in), a nonprofit urban data initiative
+- Ward boundaries from [DataMeet](http://projects.datameet.org/Municipal_Spatial_Data/bangalore/), a community of Indian open-data enthusiasts
+- Amenity data from OpenStreetMap contributors
