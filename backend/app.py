@@ -1,0 +1,84 @@
+"""
+API routes.
+
+Phase 1 scope: serve the static datasets (ward boundaries, OSM amenities,
+grievance data) that the map and every later module build on. Scoring,
+recommendation, foresight, and assistant endpoints get their own modules
+(scoring.py, recommender.py, foresight.py, assistant.py) as those phases
+are implemented — see README.md § Project structure.
+
+Run locally with: .venv/bin/uvicorn backend.app:app --reload
+"""
+from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
+
+from backend.data import (
+    AMENITY_CATEGORIES,
+    load_amenities,
+    load_grievances,
+    load_ward_boundaries,
+    load_ward_index,
+)
+
+app = FastAPI(title="Bengaluru Urban Intelligence Platform API")
+
+# Wide open for local dev against the static frontend; tighten before deploy.
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_methods=["GET"],
+    allow_headers=["*"],
+)
+
+
+@app.get("/api/health")
+def health() -> dict:
+    return {"status": "ok"}
+
+
+@app.get("/api/wards")
+def get_wards() -> dict:
+    """Full 198-ward boundary GeoJSON, for base map rendering."""
+    return load_ward_boundaries()
+
+
+@app.get("/api/wards/{ward_no}")
+def get_ward(ward_no: int) -> dict:
+    """Single ward's boundary + properties (population, area, etc.) by WARD_NO."""
+    ward = load_ward_index().get(ward_no)
+    if ward is None:
+        raise HTTPException(status_code=404, detail=f"No ward with WARD_NO={ward_no}")
+    return ward
+
+
+@app.get("/api/amenities")
+def get_amenity_categories() -> list[str]:
+    return AMENITY_CATEGORIES
+
+
+@app.get("/api/amenities/{category}")
+def get_amenities(category: str) -> dict:
+    """OSM amenity points (schools/hospitals/parks/bus_stops/metro_stations) as GeoJSON."""
+    try:
+        return load_amenities(category)
+    except ValueError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+
+
+@app.get("/api/grievances/summary")
+def get_grievance_summary() -> dict:
+    """Citywide grievance totals — by year and by department (`category`).
+
+    Ward-level breakdowns belong to the Governance module (Phase 3), not here.
+    """
+    df = load_grievances()
+    return {
+        "total_complaints": int(len(df)),
+        "date_range": {
+            "min": df["grievance_date"].min().date().isoformat(),
+            "max": df["grievance_date"].max().date().isoformat(),
+        },
+        "by_year": df["year"].value_counts().sort_index().to_dict(),
+        "by_department": df["category"].value_counts().to_dict(),
+        "by_status": df["status"].value_counts().to_dict(),
+    }

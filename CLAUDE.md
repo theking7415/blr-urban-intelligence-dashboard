@@ -16,7 +16,7 @@ See README.md for full scope, scoring formulas, and design direction.
 - [x] Pull metro station locations (Namma Metro / OSM) — same script → `data/raw/osm/metro_stations.geojson` (91 features, includes some proposed/under-construction stations tagged as such)
 - [x] Get 2011 census population data merged to ward boundaries — already present in `data/boundaries/198wards.geojson` (`POP_TOTAL`, `POP_M`, `POP_F`, `POP_SC`, `POP_ST` per ward, all 198 populated, citywide total 5,840,155); no extra merge step was needed, this was done upstream by DataMeet
 - [ ] Build base Leaflet map with ward outlines, hover, click
-- [ ] Set up backend project skeleton and data-loading endpoints
+- [x] Set up backend project skeleton and data-loading endpoints — FastAPI app in `backend/app.py` + `backend/data.py`, endpoints: `/api/health`, `/api/wards`, `/api/wards/{ward_no}`, `/api/amenities`, `/api/amenities/{category}`, `/api/grievances/summary`. Smoke-tested locally, all returning expected data. Run with `.venv/bin/uvicorn backend.app:app --reload` from repo root.
 
 ## Phase 2 — Accessibility module
 - [ ] Calculate Accessibility Scores per ward
@@ -56,7 +56,7 @@ See README.md for full scope, scoring formulas, and design direction.
 
 ## Notes / open questions
 - Repo renamed on GitHub by Mahesh (2026-07-15); local `origin` remote URL not yet updated to match (GitHub redirect covers it for now).
-- Backend framework still TBD: Flask vs FastAPI.
+- Backend framework: FastAPI (decided 2026-07-15) — chosen over Flask for built-in request/response validation, auto-generated OpenAPI docs (useful with two people building against the same API), and native async support for the Claude API calls and longer-running scoring/recommendation work coming in later phases.
 - 243-ward (2022 delimitation) GeoJSON was pulled during Phase 1 exploration but dropped on purpose — grievance/census data only aligns with the 198-ward structure, so it wasn't needed. Revisit only if/when migrating to the GBA 369-ward system.
 - Git LFS wasn't installed on all dev machines initially — if a fresh clone shows CSVs as tiny pointer-text files instead of real data, run `git lfs install` then `git lfs pull`.
 - Ward name matching: `scripts/build_ward_mapping.py` fuzzy-matches CSV `Ward Name` values to the geojson `WARD_NAME` field, output reviewed by Mahesh in `data/processed/ward_name_mapping.csv`. 2 wards (`Someshwara`, `Subedarapalya`) appear in every year's data but have no plausible match in the 198-ward boundary file — kept in the merged dataset with `ward_name_matched` blank (excluded from ward-level scoring, counted in citywide/department totals). `NON Ward` (2025-only artifact) is dropped entirely.
