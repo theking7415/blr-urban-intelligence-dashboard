@@ -19,6 +19,7 @@ from backend.data import (
     load_ward_boundaries,
     load_ward_index,
 )
+from backend.scoring import all_ward_scores, ward_score
 
 app = FastAPI(title="Bengaluru Urban Intelligence Platform API")
 
@@ -63,6 +64,21 @@ def get_amenities(category: str) -> dict:
         return load_amenities(category)
     except ValueError as e:
         raise HTTPException(status_code=404, detail=str(e))
+
+
+@app.get("/api/accessibility")
+def get_accessibility() -> list[dict]:
+    """Per-ward accessibility scores (overall + per-category) for map colouring."""
+    return all_ward_scores()
+
+
+@app.get("/api/accessibility/{ward_no}")
+def get_ward_accessibility(ward_no: int) -> dict:
+    """Full accessibility breakdown for one ward — counts, per-10k rates, sub-scores."""
+    score = ward_score(ward_no)
+    if score is None:
+        raise HTTPException(status_code=404, detail=f"No accessibility score for WARD_NO={ward_no}")
+    return score
 
 
 @app.get("/api/grievances/summary")

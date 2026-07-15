@@ -1,5 +1,8 @@
 pandas
 pyarrow
+numpy
+shapely
+pyproj
 requests
 fastapi
 uvicorn[standard]
