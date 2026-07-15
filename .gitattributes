@@ -1,1 +1,1 @@
-GrievanceData/*.csv filter=lfs diff=lfs merge=lfs -text
+data/raw/*.csv filter=lfs diff=lfs merge=lfs -text
