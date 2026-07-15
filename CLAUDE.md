@@ -3,12 +3,15 @@
 Internal working checklist for Claude + Mahesh (and collaborators). Tracked in git so any of us can pick up the thread with our own Claude session.
 See README.md for full scope, scoring formulas, and design direction.
 
+**If you're a Claude session reading this: whenever you finish a checklist item, check it off (and update Notes / open questions if relevant) in this same commit or the next one — don't leave it for someone else to notice.**
+
 ## Phase 1 — Foundation
 - [x] Download grievance CSVs (2020–2025, OpenCity) — `data/raw/`
 - [x] Download ward boundary GeoJSON (198 wards, DataMeet) — `data/boundaries/198wards.geojson`
 - [x] Restructure repo into `data/`, `notebooks/`, `backend/`, `frontend/` layout (see README § Project structure)
-- [x] Set up Git LFS for large CSVs (`data/raw/*.csv` in `.gitattributes`)
-- [ ] Clean and merge grievance CSVs into one dataset
+- [x] Set up Git LFS for large CSVs (`data/raw/*.csv`, `data/processed/*.csv`, `data/processed/*.parquet` in `.gitattributes`)
+- [x] Set up project virtualenv (`.venv/`, gitignored) + `requirements.txt` (pandas, pyarrow)
+- [x] Clean and merge grievance CSVs into one dataset — `scripts/merge_grievance_data.py` → `data/processed/grievances_merged.csv` + `.parquet` (766,646 rows, 2020–2025)
 - [ ] Pull schools, hospitals, parks, bus stops from OpenStreetMap (Overpass API)
 - [ ] Pull metro station locations (Namma Metro / OSM)
 - [ ] Get 2011 census population data merged to ward boundaries
@@ -56,3 +59,5 @@ See README.md for full scope, scoring formulas, and design direction.
 - Backend framework still TBD: Flask vs FastAPI.
 - 243-ward (2022 delimitation) GeoJSON was pulled during Phase 1 exploration but dropped on purpose — grievance/census data only aligns with the 198-ward structure, so it wasn't needed. Revisit only if/when migrating to the GBA 369-ward system.
 - Git LFS wasn't installed on all dev machines initially — if a fresh clone shows CSVs as tiny pointer-text files instead of real data, run `git lfs install` then `git lfs pull`.
+- Ward name matching: `scripts/build_ward_mapping.py` fuzzy-matches CSV `Ward Name` values to the geojson `WARD_NAME` field, output reviewed by Mahesh in `data/processed/ward_name_mapping.csv`. 2 wards (`Someshwara`, `Subedarapalya`) appear in every year's data but have no plausible match in the 198-ward boundary file — kept in the merged dataset with `ward_name_matched` blank (excluded from ward-level scoring, counted in citywide/department totals). `NON Ward` (2025-only artifact) is dropped entirely.
+- Project venv: run `python3 -m venv .venv && .venv/bin/pip install -r requirements.txt` to set up locally (needs `python3.12-venv` installed via apt first, e.g. `sudo apt install python3.12-venv`). Use `.venv/bin/python` to run scripts so pyarrow etc. are available.
