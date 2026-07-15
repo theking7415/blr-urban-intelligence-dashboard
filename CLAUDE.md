@@ -12,9 +12,9 @@ See README.md for full scope, scoring formulas, and design direction.
 - [x] Set up Git LFS for large CSVs (`data/raw/*.csv`, `data/processed/*.csv`, `data/processed/*.parquet` in `.gitattributes`)
 - [x] Set up project virtualenv (`.venv/`, gitignored) + `requirements.txt` (pandas, pyarrow)
 - [x] Clean and merge grievance CSVs into one dataset — `scripts/merge_grievance_data.py` → `data/processed/grievances_merged.csv` + `.parquet` (766,646 rows, 2020–2025)
-- [ ] Pull schools, hospitals, parks, bus stops from OpenStreetMap (Overpass API)
-- [ ] Pull metro station locations (Namma Metro / OSM)
-- [ ] Get 2011 census population data merged to ward boundaries
+- [x] Pull schools, hospitals, parks, bus stops from OpenStreetMap (Overpass API) — `scripts/fetch_osm_amenities.py` → `data/raw/osm/{schools,hospitals,parks,bus_stops}.geojson` (1732 / 1136 / 1977 / 3667 features)
+- [x] Pull metro station locations (Namma Metro / OSM) — same script → `data/raw/osm/metro_stations.geojson` (91 features, includes some proposed/under-construction stations tagged as such)
+- [x] Get 2011 census population data merged to ward boundaries — already present in `data/boundaries/198wards.geojson` (`POP_TOTAL`, `POP_M`, `POP_F`, `POP_SC`, `POP_ST` per ward, all 198 populated, citywide total 5,840,155); no extra merge step was needed, this was done upstream by DataMeet
 - [ ] Build base Leaflet map with ward outlines, hover, click
 - [ ] Set up backend project skeleton and data-loading endpoints
 
@@ -61,3 +61,4 @@ See README.md for full scope, scoring formulas, and design direction.
 - Git LFS wasn't installed on all dev machines initially — if a fresh clone shows CSVs as tiny pointer-text files instead of real data, run `git lfs install` then `git lfs pull`.
 - Ward name matching: `scripts/build_ward_mapping.py` fuzzy-matches CSV `Ward Name` values to the geojson `WARD_NAME` field, output reviewed by Mahesh in `data/processed/ward_name_mapping.csv`. 2 wards (`Someshwara`, `Subedarapalya`) appear in every year's data but have no plausible match in the 198-ward boundary file — kept in the merged dataset with `ward_name_matched` blank (excluded from ward-level scoring, counted in citywide/department totals). `NON Ward` (2025-only artifact) is dropped entirely.
 - Project venv: run `python3 -m venv .venv && .venv/bin/pip install -r requirements.txt` to set up locally (needs `python3.12-venv` installed via apt first, e.g. `sudo apt install python3.12-venv`). Use `.venv/bin/python` to run scripts so pyarrow etc. are available.
+- `scripts/fetch_osm_amenities.py` hits the public Overpass API (`overpass-api.de`) and needs a `User-Agent` header or it 406s; it also rate-limits (429) under load, so the script retries with backoff and skips any category whose output file already exists — delete the relevant `data/raw/osm/*.geojson` file to force a refresh. This is a point-in-time pull (run 2026-07-15), not a live sync — OSM data changes continuously, so re-run before anything launch-critical depends on freshness.
