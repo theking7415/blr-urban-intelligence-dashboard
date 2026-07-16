@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Compare wards — Bengaluru Urban Intelligence Platform</title>
+<link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="css/compare.css">
+</head>
+<body>
+  <header class="topbar">
+    <span class="topbar__title">Bengaluru Urban Intelligence Platform</span>
+    <span class="topbar__subtitle">Compare wards</span>
+    <span class="topbar__spacer"></span>
+    <div class="ward-search" id="ward-search">
+      <input type="text" id="ward-search-input" class="ward-search__input" placeholder="Search wards…"
+        autocomplete="off" role="combobox" aria-expanded="false" aria-controls="ward-search-results"
+        aria-autocomplete="list" aria-label="Search wards">
+      <ul id="ward-search-results" class="ward-search__results" role="listbox" aria-label="Ward suggestions" hidden></ul>
+    </div>
+    <nav class="topbar__nav">
+      <a class="topbar__link" href="map.html">Map</a>
+      <a class="topbar__link topbar__link--active" href="compare.html">Compare</a>
+    </nav>
+  </header>
+
+  <main class="compare-page">
+    <h1 class="compare-page__heading">Compare two wards</h1>
+
+    <div class="ward-pickers">
+      <label class="ward-picker">
+        <span class="ward-picker__label">Ward A</span>
+        <select id="ward-a" class="ward-picker__select"></select>
+      </label>
+      <button type="button" id="swap-wards" class="swap-button" aria-label="Swap the two wards">⇄</button>
+      <label class="ward-picker">
+        <span class="ward-picker__label">Ward B</span>
+        <select id="ward-b" class="ward-picker__select"></select>
+      </label>
+    </div>
+
+    <div id="compare-content"></div>
+  </main>
+
+  <div id="score-legend" class="score-legend score-legend--floating" hidden></div>
+
+  <script src="js/config.js"></script>
+  <script src="js/colors.js"></script>
+  <script src="js/search.js"></script>
+  <script src="js/compare.js"></script>
+</body>
+</html>

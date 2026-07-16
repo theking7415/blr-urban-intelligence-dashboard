@@ -1,53 +1,3 @@
-:root {
-  --topbar-height: 52px;
-  --bg: #f5f4f1;
-  --chrome: #2b2b28;
-  --chrome-muted: #6b6a65;
-  --ward-fill: #e4e1da;
-  --ward-stroke: #a9a69d;
-  --accent: #c1521f;
-  --panel-bg: #fffdf9;
-}
-
-* {
-  box-sizing: border-box;
-}
-
-html, body {
-  margin: 0;
-  height: 100%;
-  font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
-  color: var(--chrome);
-  background: var(--bg);
-}
-
-.topbar {
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: var(--topbar-height);
-  z-index: 1000;
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  padding: 0 1.25rem;
-  background: var(--panel-bg);
-  border-bottom: 1px solid var(--ward-stroke);
-  box-sizing: border-box;
-}
-
-.topbar__title {
-  font-weight: 600;
-  font-size: 1rem;
-  letter-spacing: 0.01em;
-}
-
-.topbar__subtitle {
-  font-size: 0.85rem;
-  color: var(--chrome-muted);
-}
-
 #map {
   position: absolute;
   top: var(--topbar-height);
@@ -59,6 +9,75 @@ html, body {
 
 .leaflet-container {
   font-family: inherit;
+}
+
+/* Status overlay: shown while ward data loads, and on load failure so the map
+   is never a silent blank screen. */
+.map-status {
+  position: absolute;
+  top: var(--topbar-height);
+  left: 0;
+  right: 0;
+  display: flex;
+  justify-content: center;
+  padding-top: 1.5rem;
+  z-index: 900;
+  pointer-events: none;
+}
+
+.map-status--hidden {
+  display: none;
+}
+
+.map-status__box {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  background: var(--panel-bg);
+  border: 1px solid var(--ward-stroke);
+  border-radius: 8px;
+  padding: 0.6rem 1rem;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+  font-size: 0.9rem;
+  max-width: 90vw;
+  pointer-events: auto;
+}
+
+.map-status--error .map-status__box {
+  border-color: var(--accent);
+}
+
+.map-status__spinner {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  border: 2px solid var(--ward-stroke);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: map-status-spin 0.8s linear infinite;
+}
+
+.map-status--error .map-status__spinner {
+  display: none;
+}
+
+@keyframes map-status-spin {
+  to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .map-status__spinner { animation: none; }
+}
+
+.map-status__retry {
+  border: none;
+  background: var(--accent);
+  color: #fff;
+  font: inherit;
+  font-weight: 600;
+  padding: 0.25rem 0.7rem;
+  border-radius: 5px;
+  cursor: pointer;
 }
 
 .ward-panel {
@@ -102,6 +121,19 @@ html, body {
   font-size: 1.25rem;
 }
 
+.ward-panel__profile-link {
+  display: inline-block;
+  margin-top: 1.25rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--accent);
+  text-decoration: none;
+}
+
+.ward-panel__profile-link:hover {
+  text-decoration: underline;
+}
+
 .ward-panel .ward-panel__meta {
   color: var(--chrome-muted);
   font-size: 0.85rem;
@@ -125,13 +157,61 @@ html, body {
   font-weight: 600;
 }
 
-@media (max-width: 480px) {
-  .topbar__subtitle {
-    display: none;
-  }
+.ward-panel dt.ward-panel__sub {
+  padding-left: 0.5rem;
+  font-weight: 400;
+  font-size: 0.82rem;
+}
 
+/* Layer toggle control */
+.layer-toggle {
+  background: var(--panel-bg);
+  border: 1px solid var(--ward-stroke);
+  border-radius: 6px;
+  padding: 0.5rem;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12);
+  font-size: 0.85rem;
+}
+
+.layer-toggle__title {
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--chrome-muted);
+  margin-bottom: 0.4rem;
+  padding: 0 0.15rem;
+}
+
+.layer-toggle__option {
+  display: block;
+  width: 100%;
+  text-align: left;
+  border: none;
+  background: none;
+  padding: 0.32rem 0.45rem;
+  border-radius: 4px;
+  cursor: pointer;
+  color: var(--chrome);
+  font: inherit;
+}
+
+.layer-toggle__option:hover {
+  background: var(--bg);
+}
+
+.layer-toggle__option--active {
+  background: var(--accent);
+  color: #fff;
+  font-weight: 600;
+}
+
+@media (max-width: 480px) {
   .ward-panel {
     width: 100%;
     max-width: 100%;
+  }
+
+  .layer-toggle {
+    font-size: 0.8rem;
   }
 }

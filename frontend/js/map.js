@@ -1,7 +1,8 @@
-const API_BASE = "http://127.0.0.1:8000";
+// API_BASE comes from js/config.js, loaded first on every page.
 
 const map = L.map("map", { zoomControl: true }).setView([12.9716, 77.5946], 11);
 
+// Base (foundation) style — the default view, no score colouring.
 const wardStyle = {
   color: "#a9a69d",
   weight: 1,
@@ -12,9 +13,42 @@ const wardStyle = {
 const wardHoverStyle = {
   color: "#c1521f",
   weight: 2,
-  fillColor: "#f0c9ae",
-  fillOpacity: 0.9,
+  fillOpacity: 0.95,
 };
+
+// Score-based colouring ramp (ACCESSIBILITY_RAMP / colorForAccessibilityScore)
+// comes from js/colors.js, shared with the ward deep-dive page.
+
+// Selectable score layers. `null` field = the plain base view (default).
+const METRICS = [
+  { key: "base", label: "Foundation (no score)", field: null },
+  { key: "accessibility", label: "Accessibility (overall)", field: "accessibility_score" },
+  { key: "schools", label: "Schools", field: "schools_score" },
+  { key: "hospitals", label: "Hospitals", field: "hospitals_score" },
+  { key: "parks", label: "Parks", field: "parks_score" },
+  { key: "transport", label: "Transport", field: "transport_score" },
+];
+
+let currentMetric = METRICS[0]; // base view by default
+let scoresByWard = {}; // ward_no -> { accessibility_score, schools_score, ... }
+let wardLayer = null;
+
+// Style a ward for the currently-selected metric.
+function styleForWard(feature) {
+  if (!currentMetric.field) return wardStyle;
+  const scores = scoresByWard[feature.properties.WARD_NO];
+  const value = scores ? scores[currentMetric.field] : null;
+  if (value == null) {
+    // No score for this ward — render muted so it reads as "no data".
+    return { color: "#c9c6bf", weight: 1, fillColor: "#eeece7", fillOpacity: 0.5 };
+  }
+  return {
+    color: "#ffffff",
+    weight: 1,
+    fillColor: colorForAccessibilityScore(value),
+    fillOpacity: 0.85,
+  };
+}
 
 const panel = document.getElementById("ward-panel");
 const panelContent = document.getElementById("ward-panel-content");
@@ -24,6 +58,17 @@ document.getElementById("ward-panel-close").addEventListener("click", () => {
 
 function showWardPanel(props) {
   const population = Math.round(props.POP_TOTAL).toLocaleString("en-IN");
+  const scores = scoresByWard[props.WARD_NO];
+  let scoreBlock = "";
+  if (scores) {
+    scoreBlock = `
+      <dt>Accessibility</dt><dd>${scores.accessibility_score.toFixed(1)} / 100</dd>
+      <dt class="ward-panel__sub">· Schools</dt><dd>${scores.schools_score.toFixed(0)}</dd>
+      <dt class="ward-panel__sub">· Hospitals</dt><dd>${scores.hospitals_score.toFixed(0)}</dd>
+      <dt class="ward-panel__sub">· Parks</dt><dd>${scores.parks_score.toFixed(0)}</dd>
+      <dt class="ward-panel__sub">· Transport</dt><dd>${scores.transport_score.toFixed(0)}</dd>
+    `;
+  }
   panelContent.innerHTML = `
     <h2>${props.WARD_NAME}</h2>
     <p class="ward-panel__meta">Ward ${props.WARD_NO} · ${props.ASS_CONST1} constituency</p>
@@ -31,7 +76,9 @@ function showWardPanel(props) {
       <dt>Population</dt><dd>${population}</dd>
       <dt>Area</dt><dd>${props.AREA_SQ_KM} sq km</dd>
       <dt>Reservation</dt><dd>${props.RESERVATIO}</dd>
+      ${scoreBlock}
     </dl>
+    <a class="ward-panel__profile-link" href="ward.html?ward=${props.WARD_NO}">View full ward profile →</a>
   `;
   panel.classList.remove("ward-panel--hidden");
 }
@@ -39,7 +86,7 @@ function showWardPanel(props) {
 function onEachWard(feature, layer) {
   layer.on({
     mouseover: (e) => e.target.setStyle(wardHoverStyle),
-    mouseout: (e) => e.target.setStyle(wardStyle),
+    mouseout: (e) => e.target.setStyle(styleForWard(feature)),
     click: (e) => {
       showWardPanel(feature.properties);
       map.fitBounds(e.target.getBounds(), { maxZoom: 14 });
@@ -48,14 +95,125 @@ function onEachWard(feature, layer) {
   layer.bindTooltip(feature.properties.WARD_NAME, { sticky: true });
 }
 
-fetch(`${API_BASE}/api/wards`)
-  .then((res) => res.json())
-  .then((geojson) => {
-    L.geoJSON(geojson, { style: wardStyle, onEachFeature: onEachWard }).addTo(map);
-  })
-  .catch((err) => {
-    console.error("Failed to load ward boundaries from API:", err);
-    panelContent.innerHTML = `<p>Couldn't reach the backend at ${API_BASE}. Is it running?
-      (<code>.venv/bin/uvicorn backend.app:app --reload</code>)</p>`;
-    panel.classList.remove("ward-panel--hidden");
+// Re-colour every ward for the newly-selected metric and refresh the legend.
+function selectMetric(metric) {
+  currentMetric = metric;
+  if (wardLayer) wardLayer.setStyle(styleForWard);
+  updateLegend();
+  document.querySelectorAll(".layer-toggle__option").forEach((el) => {
+    el.classList.toggle("layer-toggle__option--active", el.dataset.key === metric.key);
   });
+}
+
+// --- Layer toggle control (top-left) ---
+const layerControl = L.control({ position: "topleft" });
+layerControl.onAdd = function () {
+  const div = L.DomUtil.create("div", "layer-toggle");
+  div.innerHTML =
+    `<div class="layer-toggle__title">Map layer</div>` +
+    METRICS.map(
+      (m) =>
+        `<button type="button" class="layer-toggle__option${
+          m.key === currentMetric.key ? " layer-toggle__option--active" : ""
+        }" data-key="${m.key}">${m.label}</button>`
+    ).join("");
+  L.DomEvent.disableClickPropagation(div);
+  div.querySelectorAll(".layer-toggle__option").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const metric = METRICS.find((m) => m.key === btn.dataset.key);
+      selectMetric(metric);
+    });
+  });
+  return div;
+};
+
+// --- Legend control (bottom-right), only shown for score layers ---
+// Content built by the shared buildScoreLegendHTML (js/colors.js) so the map,
+// ward, and compare pages all render an identical key for the same ramp.
+const legendControl = L.control({ position: "bottomright" });
+legendControl.onAdd = function () {
+  this._div = L.DomUtil.create("div", "score-legend");
+  return this._div;
+};
+function updateLegend() {
+  const div = legendControl._div;
+  if (!div) return;
+  if (!currentMetric.field) {
+    div.style.display = "none";
+    return;
+  }
+  div.style.display = "block";
+  div.innerHTML = buildScoreLegendHTML(currentMetric.label);
+}
+
+// --- Status overlay (loading / error) so the map is never a silent blank ---
+const statusEl = document.getElementById("map-status");
+const statusText = document.getElementById("map-status-text");
+const statusRetry = document.getElementById("map-status-retry");
+
+function showStatus(message, { error = false, retry = false } = {}) {
+  statusText.textContent = message;
+  statusEl.classList.remove("map-status--hidden");
+  statusEl.classList.toggle("map-status--error", error);
+  statusRetry.hidden = !retry;
+}
+function hideStatus() {
+  statusEl.classList.add("map-status--hidden");
+}
+statusRetry.addEventListener("click", loadMapData);
+
+// fetch JSON with a hard timeout — a backend that is up but slow to respond
+// (e.g. still starting) would otherwise leave the page hanging indefinitely.
+async function fetchJSON(url, timeoutMs = 8000) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetch(url, { signal: controller.signal });
+    if (!res.ok) throw new Error(`${url} returned ${res.status}`);
+    return await res.json();
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+const delay = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// --- Load boundaries + scores together, then render ---
+// The backend can be slow to start on a memory-pressured machine (compiled libs
+// paging in from swap), so auto-retry for a while before surfacing a manual
+// Retry, rather than failing the moment the first attempt doesn't connect.
+async function loadMapData() {
+  const MAX_ATTEMPTS = 5;
+  for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+    showStatus(attempt === 1 ? "Loading ward data…" : `Loading ward data… (attempt ${attempt}/${MAX_ATTEMPTS})`);
+    try {
+      const [geojson, scores] = await Promise.all([
+        fetchJSON(`${API_BASE}/api/wards`),
+        fetchJSON(`${API_BASE}/api/accessibility`),
+      ]);
+      scoresByWard = Object.fromEntries(scores.map((s) => [s.ward_no, s]));
+      if (wardLayer) {
+        wardLayer.remove();
+      } else {
+        layerControl.addTo(map);
+        legendControl.addTo(map);
+      }
+      wardLayer = L.geoJSON(geojson, {
+        style: styleForWard,
+        onEachFeature: onEachWard,
+      }).addTo(map);
+      updateLegend();
+      hideStatus();
+      return;
+    } catch (err) {
+      console.error(`Map data load attempt ${attempt} failed:`, err);
+      if (attempt < MAX_ATTEMPTS) await delay(2500);
+    }
+  }
+  showStatus(
+    `Couldn't reach the backend at ${API_BASE}. Make sure it's running (uvicorn backend.app:app), then retry.`,
+    { error: true, retry: true }
+  );
+}
+
+loadMapData();

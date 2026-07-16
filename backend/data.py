@@ -4,12 +4,20 @@ Loads and caches the platform's datasets from disk.
 Everything here is read-only and cached with lru_cache — datasets are static
 files refreshed by scripts in scripts/, not written to at request time, so
 each one only needs to be loaded once per process lifetime.
+
+Deliberately pandas-free at import time. The map and ward pages only need the
+ward boundaries, OSM amenities, and the (tiny) accessibility CSV, none of which
+require pandas — so importing this module (and therefore starting the API) does
+NOT import pandas. pandas is heavy to import and, if its compiled libs are slow
+or broken on a given machine, that import can hang the uvicorn worker while the
+socket is already open, leaving the frontend hanging on a blank screen. Only
+load_grievances() needs pandas, and it imports it lazily so that cost is paid
+solely by the (Phase 3) grievances endpoint, not by every backend start.
 """
+import csv
 import json
 from functools import lru_cache
 from pathlib import Path
-
-import pandas as pd
 
 ROOT = Path(__file__).resolve().parent.parent
 BOUNDARIES_PATH = ROOT / "data/boundaries/198wards.geojson"
@@ -46,11 +54,38 @@ def load_amenities(category: str) -> dict:
 
 
 @lru_cache
-def load_grievances() -> pd.DataFrame:
-    return pd.read_parquet(GRIEVANCES_PATH)
+def load_accessibility() -> tuple[dict, ...]:
+    """Per-ward accessibility scores from scripts/compute_accessibility.py.
+
+    Returns one dict per ward with typed values (ward_name stays a string,
+    ward_no is an int, every other column is a float). Read with the stdlib csv
+    module — the file is 198 rows, so pandas would be overkill and would drag a
+    heavy import into the request path. A tuple (not a list) so the lru_cache
+    result is not accidentally mutated by callers.
+    """
+    with open(ACCESSIBILITY_PATH, newline="") as f:
+        rows = []
+        for raw in csv.DictReader(f):
+            row = {}
+            for key, val in raw.items():
+                if key == "ward_name":
+                    row[key] = val
+                elif key == "ward_no":
+                    row[key] = int(val)
+                else:
+                    row[key] = float(val)
+            rows.append(row)
+    return tuple(rows)
 
 
 @lru_cache
-def load_accessibility() -> pd.DataFrame:
-    """Per-ward accessibility scores from scripts/compute_accessibility.py."""
-    return pd.read_csv(ACCESSIBILITY_PATH)
+def load_grievances():
+    """Grievance dataset as a pandas DataFrame (Phase 3 / governance module).
+
+    pandas is imported lazily here so the map + ward pages, which never touch
+    grievances, don't pay pandas' import cost (or inherit its failure modes) at
+    backend startup.
+    """
+    import pandas as pd
+
+    return pd.read_parquet(GRIEVANCES_PATH)

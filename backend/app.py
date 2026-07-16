@@ -43,6 +43,21 @@ def get_wards() -> dict:
     return load_ward_boundaries()
 
 
+@app.get("/api/wards/list")
+def get_ward_list() -> list[dict]:
+    """Lightweight ward_no + ward_name for every ward — for search and pickers.
+
+    Declared *before* /api/wards/{ward_no} so "list" is matched as a literal
+    path rather than being parsed as a ward number. The full /api/wards GeoJSON
+    is ~1.8MB; this is a few KB, so a search box doesn't pull down geometry it
+    will never draw.
+    """
+    return [
+        {"ward_no": ward_no, "ward_name": feature["properties"].get("WARD_NAME")}
+        for ward_no, feature in sorted(load_ward_index().items())
+    ]
+
+
 @app.get("/api/wards/{ward_no}")
 def get_ward(ward_no: int) -> dict:
     """Single ward's boundary + properties (population, area, etc.) by WARD_NO."""

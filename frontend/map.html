@@ -6,15 +6,35 @@
 <title>Map — Bengaluru Urban Intelligence Platform</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
   integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+<link rel="stylesheet" href="css/base.css">
 <link rel="stylesheet" href="css/map.css">
 </head>
 <body>
   <header class="topbar">
     <span class="topbar__title">Bengaluru Urban Intelligence Platform</span>
-    <span class="topbar__subtitle">198-ward map — foundation view</span>
+    <span class="topbar__subtitle">198-ward map</span>
+    <span class="topbar__spacer"></span>
+    <div class="ward-search" id="ward-search">
+      <input type="text" id="ward-search-input" class="ward-search__input" placeholder="Search wards…"
+        autocomplete="off" role="combobox" aria-expanded="false" aria-controls="ward-search-results"
+        aria-autocomplete="list" aria-label="Search wards">
+      <ul id="ward-search-results" class="ward-search__results" role="listbox" aria-label="Ward suggestions" hidden></ul>
+    </div>
+    <nav class="topbar__nav">
+      <a class="topbar__link topbar__link--active" href="map.html">Map</a>
+      <a class="topbar__link" href="compare.html">Compare</a>
+    </nav>
   </header>
 
   <div id="map"></div>
+
+  <div id="map-status" class="map-status" role="status">
+    <div class="map-status__box">
+      <span class="map-status__spinner" aria-hidden="true"></span>
+      <span id="map-status-text">Loading ward data…</span>
+      <button id="map-status-retry" class="map-status__retry" type="button" hidden>Retry</button>
+    </div>
+  </div>
 
   <aside id="ward-panel" class="ward-panel ward-panel--hidden">
     <button id="ward-panel-close" class="ward-panel__close" aria-label="Close">&times;</button>
@@ -23,6 +43,9 @@
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
     integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  <script src="js/config.js"></script>
+  <script src="js/colors.js"></script>
+  <script src="js/search.js"></script>
   <script src="js/map.js"></script>
 </body>
 </html>

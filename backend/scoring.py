@@ -61,7 +61,6 @@ def _category_breakdown(row) -> list[dict]:
 
 def all_ward_scores() -> list[dict]:
     """Compact per-ward scores for the map's accessibility colouring layer."""
-    df = load_accessibility()
     return [
         {
             "ward_no": int(r["ward_no"]),
@@ -72,17 +71,15 @@ def all_ward_scores() -> list[dict]:
             "parks_score": float(r["parks_score"]),
             "transport_score": float(r["transport_score"]),
         }
-        for _, r in df.iterrows()
+        for r in load_accessibility()
     ]
 
 
 def ward_score(ward_no: int) -> dict | None:
     """Full accessibility breakdown for a single ward, or None if not found."""
-    df = load_accessibility()
-    match = df[df["ward_no"] == ward_no]
-    if match.empty:
+    row = next((r for r in load_accessibility() if int(r["ward_no"]) == ward_no), None)
+    if row is None:
         return None
-    row = match.iloc[0]
     return {
         "ward_no": int(row["ward_no"]),
         "ward_name": row["ward_name"],
