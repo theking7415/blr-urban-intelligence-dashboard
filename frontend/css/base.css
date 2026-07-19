@@ -11,6 +11,41 @@
   --panel-bg: #fffdf9;
 }
 
+/* Dark mode: via system preference or data-theme="dark" attribute (takes precedence) */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0d0d0d;
+    --chrome: #e8e8e8;
+    --chrome-muted: #a8a8a8;
+    --ward-fill: #1f1f1f;
+    --ward-stroke: #3a3a3a;
+    --accent: #ff6b35;
+    --panel-bg: #1a1a1a;
+  }
+}
+
+/* Explicit dark mode (overrides system preference) */
+:root[data-theme="dark"] {
+  --bg: #0d0d0d;
+  --chrome: #e8e8e8;
+  --chrome-muted: #a8a8a8;
+  --ward-fill: #1f1f1f;
+  --ward-stroke: #3a3a3a;
+  --accent: #ff6b35;
+  --panel-bg: #1a1a1a;
+}
+
+/* Explicit light mode (overrides system preference) */
+:root[data-theme="light"] {
+  --bg: #f5f4f1;
+  --chrome: #2b2b28;
+  --chrome-muted: #6b6a65;
+  --ward-fill: #e4e1da;
+  --ward-stroke: #a9a69d;
+  --accent: #c1521f;
+  --panel-bg: #fffdf9;
+}
+
 * {
   box-sizing: border-box;
 }
@@ -80,6 +115,20 @@ html, body {
 
 .topbar__link:hover,
 .topbar__link--active {
+  color: var(--accent);
+}
+
+.topbar__theme-toggle {
+  border: none;
+  background: none;
+  font-size: 1rem;
+  cursor: pointer;
+  padding: 0.25rem 0.5rem;
+  color: var(--chrome-muted);
+  transition: color 0.2s ease;
+}
+
+.topbar__theme-toggle:hover {
   color: var(--accent);
 }
 
