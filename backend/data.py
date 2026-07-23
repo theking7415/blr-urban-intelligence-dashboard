@@ -24,6 +24,7 @@ BOUNDARIES_PATH = ROOT / "data/boundaries/198wards.geojson"
 OSM_DIR = ROOT / "data/raw/osm"
 GRIEVANCES_PATH = ROOT / "data/processed/grievances_merged.parquet"
 ACCESSIBILITY_PATH = ROOT / "data/processed/accessibility_scores.csv"
+GOVERNANCE_PATH = ROOT / "data/processed/governance_scores.csv"
 
 AMENITY_CATEGORIES = ["schools", "hospitals", "parks", "bus_stops", "metro_stations"]
 
@@ -64,6 +65,31 @@ def load_accessibility() -> tuple[dict, ...]:
     result is not accidentally mutated by callers.
     """
     with open(ACCESSIBILITY_PATH, newline="") as f:
+        rows = []
+        for raw in csv.DictReader(f):
+            row = {}
+            for key, val in raw.items():
+                if key == "ward_name":
+                    row[key] = val
+                elif key == "ward_no":
+                    row[key] = int(val)
+                else:
+                    row[key] = float(val)
+            rows.append(row)
+    return tuple(rows)
+
+
+@lru_cache
+def load_governance() -> tuple[dict, ...]:
+    """Per-ward governance scores from scripts/compute_governance.py.
+
+    Same shape/loading approach as load_accessibility(): stdlib csv, typed
+    dicts, tuple return so the lru_cache result isn't mutated by callers. Only
+    195 of 198 wards appear here — 2 have no boundary match (see
+    ward_name_mapping.csv) and 3 more never appear in the grievance data at
+    all (zero complaints filed under those ward names in 2020-2025).
+    """
+    with open(GOVERNANCE_PATH, newline="") as f:
         rows = []
         for raw in csv.DictReader(f):
             row = {}

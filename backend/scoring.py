@@ -10,7 +10,7 @@ full per-category breakdown for the ward deep-dive.
 Keeping the heavy geometry work in the offline script means the backend never
 depends on shapely/pyproj at request time and never recomputes on the fly.
 """
-from backend.data import load_accessibility
+from backend.data import load_accessibility, load_governance
 
 # Categories as presented in the UI. Transport is a derived blend of the two
 # transit sub-scores, so its counts come from bus + metro combined.
@@ -86,4 +86,52 @@ def ward_score(ward_no: int) -> dict | None:
         "population": int(row["population"]),
         "accessibility_score": float(row["accessibility_score"]),
         "categories": _category_breakdown(row),
+    }
+
+
+def all_ward_governance_scores() -> list[dict]:
+    """Compact per-ward scores for the map's governance colouring layer."""
+    return [
+        {
+            "ward_no": int(r["ward_no"]),
+            "ward_name": r["ward_name"],
+            "governance_score": float(r["governance_score"]),
+            "resolution_score": float(r["resolution_score"]),
+            "volume_score": float(r["volume_score"]),
+            "trend_score": float(r["trend_score"]),
+        }
+        for r in load_governance()
+    ]
+
+
+def ward_governance_score(ward_no: int) -> dict | None:
+    """Full governance breakdown for a single ward, or None if not scored.
+
+    Not every ward has a row here — see load_governance().
+    """
+    row = next((r for r in load_governance() if int(r["ward_no"]) == ward_no), None)
+    if row is None:
+        return None
+    return {
+        "ward_no": int(row["ward_no"]),
+        "ward_name": row["ward_name"],
+        "population": int(row["population"]),
+        "governance_score": float(row["governance_score"]),
+        "resolution": {
+            "score": float(row["resolution_score"]),
+            "resolution_rate": float(row["resolution_rate"]),
+            "total_complaints": int(row["total_complaints"]),
+            "resolved_complaints": int(row["resolved_complaints"]),
+            "excluded_complaints": int(row["excluded_complaints"]),
+        },
+        "volume": {
+            "score": float(row["volume_score"]),
+            "complaints_per_10k": float(row["complaints_per_10k"]),
+        },
+        "trend": {
+            "score": float(row["trend_score"]),
+            "trend_delta_pp": float(row["trend_delta_pp"]),
+            "recent_resolution_rate": float(row["recent_resolution_rate"]),
+            "prior_resolution_rate": float(row["prior_resolution_rate"]),
+        },
     }

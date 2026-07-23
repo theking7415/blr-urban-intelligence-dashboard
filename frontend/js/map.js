@@ -22,15 +22,19 @@ const wardHoverStyle = {
 // Selectable score layers. `null` field = the plain base view (default).
 const METRICS = [
   { key: "base", label: "Foundation (no score)", field: null },
-  { key: "accessibility", label: "Accessibility (overall)", field: "accessibility_score" },
+  { key: "accessibility", label: "Accessibility (overall)", field: "accessibility_score", group: "Accessibility" },
   { key: "schools", label: "Schools", field: "schools_score" },
   { key: "hospitals", label: "Hospitals", field: "hospitals_score" },
   { key: "parks", label: "Parks", field: "parks_score" },
   { key: "transport", label: "Transport", field: "transport_score" },
+  { key: "governance", label: "Governance (overall)", field: "governance_score", group: "Governance" },
+  { key: "resolution", label: "Resolution rate", field: "resolution_score" },
+  { key: "volume", label: "Complaint volume", field: "volume_score" },
+  { key: "trend", label: "Trend", field: "trend_score" },
 ];
 
 let currentMetric = METRICS[0]; // base view by default
-let scoresByWard = {}; // ward_no -> { accessibility_score, schools_score, ... }
+let scoresByWard = {}; // ward_no -> merged { accessibility_score, ..., governance_score, ... }
 let wardLayer = null;
 
 // Style a ward for the currently-selected metric.
@@ -60,13 +64,21 @@ function showWardPanel(props) {
   const population = Math.round(props.POP_TOTAL).toLocaleString("en-IN");
   const scores = scoresByWard[props.WARD_NO];
   let scoreBlock = "";
-  if (scores) {
-    scoreBlock = `
+  if (scores && scores.accessibility_score != null) {
+    scoreBlock += `
       <dt>Accessibility</dt><dd>${scores.accessibility_score.toFixed(1)} / 100</dd>
       <dt class="ward-panel__sub">· Schools</dt><dd>${scores.schools_score.toFixed(0)}</dd>
       <dt class="ward-panel__sub">· Hospitals</dt><dd>${scores.hospitals_score.toFixed(0)}</dd>
       <dt class="ward-panel__sub">· Parks</dt><dd>${scores.parks_score.toFixed(0)}</dd>
       <dt class="ward-panel__sub">· Transport</dt><dd>${scores.transport_score.toFixed(0)}</dd>
+    `;
+  }
+  if (scores && scores.governance_score != null) {
+    scoreBlock += `
+      <dt>Governance</dt><dd>${scores.governance_score.toFixed(1)} / 100</dd>
+      <dt class="ward-panel__sub">· Resolution rate</dt><dd>${scores.resolution_score.toFixed(0)}</dd>
+      <dt class="ward-panel__sub">· Complaint volume</dt><dd>${scores.volume_score.toFixed(0)}</dd>
+      <dt class="ward-panel__sub">· Trend</dt><dd>${scores.trend_score.toFixed(0)}</dd>
     `;
   }
   panelContent.innerHTML = `
@@ -113,6 +125,7 @@ layerControl.onAdd = function () {
     `<div class="layer-toggle__title">Map layer</div>` +
     METRICS.map(
       (m) =>
+        (m.group ? `<div class="layer-toggle__title">${m.group}</div>` : "") +
         `<button type="button" class="layer-toggle__option${
           m.key === currentMetric.key ? " layer-toggle__option--active" : ""
         }" data-key="${m.key}">${m.label}</button>`
@@ -187,11 +200,18 @@ async function loadMapData() {
   for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
     showStatus(attempt === 1 ? "Loading ward data…" : `Loading ward data… (attempt ${attempt}/${MAX_ATTEMPTS})`);
     try {
-      const [geojson, scores] = await Promise.all([
+      const [geojson, accessibility, governance] = await Promise.all([
         fetchJSON(`${API_BASE}/api/wards`),
         fetchJSON(`${API_BASE}/api/accessibility`),
+        fetchJSON(`${API_BASE}/api/governance`),
       ]);
-      scoresByWard = Object.fromEntries(scores.map((s) => [s.ward_no, s]));
+      // Merge accessibility + governance rows per ward so styleForWard/showWardPanel
+      // can read either metric's field off one lookup. Not every ward has a
+      // governance row (see backend/data.py load_governance()), so this can
+      // produce ward entries with only accessibility fields set.
+      scoresByWard = {};
+      for (const s of accessibility) scoresByWard[s.ward_no] = { ...scoresByWard[s.ward_no], ...s };
+      for (const s of governance) scoresByWard[s.ward_no] = { ...scoresByWard[s.ward_no], ...s };
       if (wardLayer) {
         wardLayer.remove();
       } else {

@@ -19,7 +19,12 @@ from backend.data import (
     load_ward_boundaries,
     load_ward_index,
 )
-from backend.scoring import all_ward_scores, ward_score
+from backend.scoring import (
+    all_ward_governance_scores,
+    all_ward_scores,
+    ward_governance_score,
+    ward_score,
+)
 
 app = FastAPI(title="Bengaluru Urban Intelligence Platform API")
 
@@ -93,6 +98,24 @@ def get_ward_accessibility(ward_no: int) -> dict:
     score = ward_score(ward_no)
     if score is None:
         raise HTTPException(status_code=404, detail=f"No accessibility score for WARD_NO={ward_no}")
+    return score
+
+
+@app.get("/api/governance")
+def get_governance() -> list[dict]:
+    """Per-ward governance scores (overall + resolution/volume/trend) for map colouring.
+
+    Only 195 of 198 wards are scored — see backend/data.py load_governance().
+    """
+    return all_ward_governance_scores()
+
+
+@app.get("/api/governance/{ward_no}")
+def get_ward_governance(ward_no: int) -> dict:
+    """Full governance breakdown for one ward — counts, rates, trend windows, sub-scores."""
+    score = ward_governance_score(ward_no)
+    if score is None:
+        raise HTTPException(status_code=404, detail=f"No governance score for WARD_NO={ward_no}")
     return score
 
 
