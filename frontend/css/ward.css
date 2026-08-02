@@ -46,16 +46,47 @@
   font-size: 1.1rem;
 }
 
-/* Headline accessibility score */
+/* Livability headline — full width, above its two components, never shown
+   without them (README § Livability Score). Same card styling as the
+   Accessibility/Governance heroes below it, just given a bit more room to
+   read as the "first glance" number. */
+.score-hero--headline {
+  margin-bottom: 1rem;
+}
+
+.score-hero--headline .score-hero__badge {
+  width: 96px;
+  height: 96px;
+  font-size: 2rem;
+}
+
+/* Headline scores — Accessibility + Governance side by side */
+.score-hero-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 1rem;
+  margin-bottom: 2rem;
+}
+
 .score-hero {
   display: flex;
   align-items: center;
-  gap: 1.5rem;
+  gap: 1.25rem;
   padding: 1.5rem;
-  margin-bottom: 2rem;
   background: var(--panel-bg);
   border: 1px solid var(--ward-stroke);
   border-radius: 10px;
+}
+
+/* Placeholder for the handful of wards with no governance row */
+.score-hero--muted {
+  border-style: dashed;
+}
+
+.score-hero__badge--muted {
+  background: var(--bg) !important;
+  color: var(--chrome-muted);
+  border: 1px solid var(--ward-stroke);
 }
 
 .score-hero__badge {
@@ -82,6 +113,21 @@
   font-size: 0.85rem;
   color: var(--chrome-muted);
   max-width: 46ch;
+}
+
+/* Section label ahead of each breakdown grid (Accessibility / Governance) —
+   same demarcation pattern as the map's layer-toggle groups: a hairline rule
+   plus an uppercase muted label, so the two breakdowns read as separate
+   blocks without adding a heavier visual element. */
+.section-heading {
+  font-size: 0.78rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--chrome-muted);
+  margin: 0 0 0.75rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--ward-stroke);
 }
 
 /* Per-category breakdown */
@@ -149,6 +195,7 @@
 }
 
 @media (max-width: 640px) {
+  .score-hero-grid,
   .category-grid {
     grid-template-columns: 1fr;
   }

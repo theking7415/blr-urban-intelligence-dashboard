@@ -25,6 +25,9 @@ OSM_DIR = ROOT / "data/raw/osm"
 GRIEVANCES_PATH = ROOT / "data/processed/grievances_merged.parquet"
 ACCESSIBILITY_PATH = ROOT / "data/processed/accessibility_scores.csv"
 GOVERNANCE_PATH = ROOT / "data/processed/governance_scores.csv"
+LIVABILITY_PATH = ROOT / "data/processed/livability_scores.csv"
+DEPARTMENTS_PATH = ROOT / "data/processed/department_scores.csv"
+ANOMALIES_PATH = ROOT / "data/processed/anomalies.csv"
 
 AMENITY_CATEGORIES = ["schools", "hospitals", "parks", "bus_stops", "metro_stations"]
 
@@ -54,54 +57,69 @@ def load_amenities(category: str) -> dict:
         return json.load(f)
 
 
-@lru_cache
-def load_accessibility() -> tuple[dict, ...]:
-    """Per-ward accessibility scores from scripts/compute_accessibility.py.
-
-    Returns one dict per ward with typed values (ward_name stays a string,
-    ward_no is an int, every other column is a float). Read with the stdlib csv
-    module — the file is 198 rows, so pandas would be overkill and would drag a
-    heavy import into the request path. A tuple (not a list) so the lru_cache
-    result is not accidentally mutated by callers.
+def _load_typed_csv(path: Path, *, int_cols: set[str], string_cols: set[str]) -> tuple[dict, ...]:
+    """Shared stdlib-csv loader for the platform's score/ranking CSVs: values
+    are int/string per the given column names, everything else is a float.
+    Used by every loader below instead of pandas — each file is at most a few
+    hundred rows, so pandas would be overkill and would drag a heavy import
+    into the request path (see module docstring). Returns a tuple (not a
+    list) so the lru_cache result isn't accidentally mutated by callers.
     """
-    with open(ACCESSIBILITY_PATH, newline="") as f:
+    with open(path, newline="") as f:
         rows = []
         for raw in csv.DictReader(f):
             row = {}
             for key, val in raw.items():
-                if key == "ward_name":
+                if key in string_cols:
                     row[key] = val
-                elif key == "ward_no":
+                elif key in int_cols:
                     row[key] = int(val)
                 else:
                     row[key] = float(val)
             rows.append(row)
     return tuple(rows)
+
+
+@lru_cache
+def load_accessibility() -> tuple[dict, ...]:
+    """Per-ward accessibility scores from scripts/compute_accessibility.py."""
+    return _load_typed_csv(ACCESSIBILITY_PATH, int_cols={"ward_no"}, string_cols={"ward_name"})
 
 
 @lru_cache
 def load_governance() -> tuple[dict, ...]:
     """Per-ward governance scores from scripts/compute_governance.py.
 
-    Same shape/loading approach as load_accessibility(): stdlib csv, typed
-    dicts, tuple return so the lru_cache result isn't mutated by callers. Only
-    195 of 198 wards appear here — 2 have no boundary match (see
+    Only 195 of 198 wards appear here — 2 have no boundary match (see
     ward_name_mapping.csv) and 3 more never appear in the grievance data at
     all (zero complaints filed under those ward names in 2020-2025).
     """
-    with open(GOVERNANCE_PATH, newline="") as f:
-        rows = []
-        for raw in csv.DictReader(f):
-            row = {}
-            for key, val in raw.items():
-                if key == "ward_name":
-                    row[key] = val
-                elif key == "ward_no":
-                    row[key] = int(val)
-                else:
-                    row[key] = float(val)
-            rows.append(row)
-    return tuple(rows)
+    return _load_typed_csv(GOVERNANCE_PATH, int_cols={"ward_no"}, string_cols={"ward_name"})
+
+
+@lru_cache
+def load_livability() -> tuple[dict, ...]:
+    """Per-ward Livability scores from scripts/compute_livability.py — a
+    simple average of Accessibility + Governance, so only wards present in
+    both (the same 195) get a row here."""
+    return _load_typed_csv(LIVABILITY_PATH, int_cols={"ward_no"}, string_cols={"ward_name"})
+
+
+@lru_cache
+def load_departments() -> tuple[dict, ...]:
+    """Per-department performance rankings from scripts/compute_departments.py
+    (one row per BBMP department/`category`, not per ward)."""
+    return _load_typed_csv(DEPARTMENTS_PATH, int_cols=set(), string_cols={"department"})
+
+
+@lru_cache
+def load_anomalies() -> tuple[dict, ...]:
+    """Currently-flagged governance anomalies from scripts/compute_anomalies.py.
+
+    Only flagged wards get a row (a worklist, not a per-ward score) — see
+    that script's docstring for the z-score methodology and thresholds.
+    """
+    return _load_typed_csv(ANOMALIES_PATH, int_cols={"ward_no"}, string_cols={"ward_name", "flags"})
 
 
 @lru_cache

@@ -33,10 +33,13 @@ scripts/compute_accessibility.py scores Accessibility:
    "Past 6 months" (README) = the most recent 6 months of data vs. the
    preceding 6 months, computed off the dataset's own max date (not
    hardcoded, so this script keeps working as new data is merged in).
-   Trend is the resolution-rate percentage-point delta between those two
-   windows, clipped to +/-15pp and linearly mapped to 0-100 with 50 = flat
-   (no change). Wards with too few complaints in either window to have a
-   meaningful rate (denominator 0) get a neutral 50.
+   Trend is the percent change in complaint *volume* (count, not
+   resolution rate) between those two windows, clipped to +/-50% and
+   linearly mapped to 0-100 with 50 = flat (no change) — fewer complaints
+   recently than before scores higher (improving), more scores lower
+   (worsening), consistent with Complaint Volume's "more complaints =
+   more strain" direction. Wards with zero complaints in either window
+   (no base to compare against) get a neutral 50.
 
 5. No percentile scaling on Resolution Rate.
    Unlike Accessibility's unbounded per-10k facility rates, resolution rate
@@ -74,9 +77,10 @@ EXCLUDED_STATUSES = {"Rejected", "Non Relevant"}
 # (a handful of low-population wards can post extreme per-capita rates).
 P95_CAP = 95
 
-# Trend percentage-point swing beyond this magnitude is treated as maximally
-# improving/worsening (clipped), so one erratic ward can't blow the 0-100 range.
-TREND_CAP_PP = 15.0
+# Trend percent-change in complaint volume beyond this magnitude is treated as
+# maximally improving/worsening (clipped), so one erratic ward can't blow the
+# 0-100 range.
+TREND_CAP_PCT = 50.0
 
 CATEGORY_WEIGHTS = {"resolution": 0.40, "volume": 0.30, "trend": 0.30}
 
@@ -143,12 +147,12 @@ def main() -> None:
         resolved = scoreable["status"].isin(RESOLVED_STATUSES).sum()
         rate = resolution_rate(group)
 
-        recent_rate = resolution_rate(recent[recent["ward_name_matched"] == ward_name])
-        prior_rate = resolution_rate(prior[prior["ward_name_matched"] == ward_name])
-        if np.isnan(recent_rate) or np.isnan(prior_rate):
-            trend_delta_pp = 0.0  # not enough data in one window -> treat as flat
+        recent_count = len(recent[recent["ward_name_matched"] == ward_name])
+        prior_count = len(prior[prior["ward_name_matched"] == ward_name])
+        if recent_count == 0 or prior_count == 0:
+            trend_delta_pct = 0.0  # no base to compare against -> treat as flat
         else:
-            trend_delta_pp = (recent_rate - prior_rate) * 100.0
+            trend_delta_pct = (recent_count - prior_count) / prior_count * 100.0
 
         records.append({
             "ward_name": ward_name,
@@ -156,9 +160,9 @@ def main() -> None:
             "resolved_complaints": int(resolved),
             "excluded_complaints": int(total - len(scoreable)),
             "resolution_rate": rate,
-            "recent_resolution_rate": recent_rate,
-            "prior_resolution_rate": prior_rate,
-            "trend_delta_pp": trend_delta_pp,
+            "recent_complaints": recent_count,
+            "prior_complaints": prior_count,
+            "trend_delta_pct": trend_delta_pct,
         })
 
     df = pd.DataFrame(records).merge(wards, on="ward_name", how="inner")
@@ -167,7 +171,7 @@ def main() -> None:
     df["resolution_score"] = (df["resolution_rate"] * 100.0).round(2)
     df["volume_score"] = (100.0 - robust_score(df["complaints_per_10k"].to_numpy())).round(2)
     df["trend_score"] = (
-        50.0 + np.clip(df["trend_delta_pp"], -TREND_CAP_PP, TREND_CAP_PP) / TREND_CAP_PP * 50.0
+        50.0 - np.clip(df["trend_delta_pct"], -TREND_CAP_PCT, TREND_CAP_PCT) / TREND_CAP_PCT * 50.0
     ).round(2)
 
     df["governance_score"] = (
@@ -177,9 +181,7 @@ def main() -> None:
     ).round(2)
 
     df["resolution_rate"] = df["resolution_rate"].round(4)
-    df["recent_resolution_rate"] = df["recent_resolution_rate"].round(4)
-    df["prior_resolution_rate"] = df["prior_resolution_rate"].round(4)
-    df["trend_delta_pp"] = df["trend_delta_pp"].round(2)
+    df["trend_delta_pct"] = df["trend_delta_pct"].round(2)
     df["complaints_per_10k"] = df["complaints_per_10k"].round(3)
 
     df = df[[
@@ -187,7 +189,7 @@ def main() -> None:
         "total_complaints", "resolved_complaints", "excluded_complaints",
         "resolution_rate", "resolution_score",
         "complaints_per_10k", "volume_score",
-        "recent_resolution_rate", "prior_resolution_rate", "trend_delta_pp", "trend_score",
+        "recent_complaints", "prior_complaints", "trend_delta_pct", "trend_score",
         "governance_score",
     ]].sort_values("ward_no").reset_index(drop=True)
 

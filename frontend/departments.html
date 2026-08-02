@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Department rankings — Bengaluru Urban Intelligence Platform</title>
+<link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="css/departments.css">
+</head>
+<body>
+  <header class="topbar">
+    <span class="topbar__title">Bengaluru Urban Intelligence Platform</span>
+    <span class="topbar__subtitle">Department rankings</span>
+    <span class="topbar__spacer"></span>
+    <div class="ward-search" id="ward-search">
+      <input type="text" id="ward-search-input" class="ward-search__input" placeholder="Search wards…"
+        autocomplete="off" role="combobox" aria-expanded="false" aria-controls="ward-search-results"
+        aria-autocomplete="list" aria-label="Search wards">
+      <ul id="ward-search-results" class="ward-search__results" role="listbox" aria-label="Ward suggestions" hidden></ul>
+    </div>
+    <nav class="topbar__nav">
+      <a class="topbar__link" href="map.html">Map</a>
+      <a class="topbar__link" href="compare.html">Compare</a>
+      <a class="topbar__link topbar__link--active" href="departments.html">Departments</a>
+      <a class="topbar__link" href="anomalies.html">Anomalies</a>
+      <button id="theme-toggle" class="topbar__theme-toggle" type="button" aria-label="Toggle theme">🌙</button>
+    </nav>
+  </header>
+
+  <main class="departments-page">
+    <h1 class="departments-page__heading">Department performance rankings</h1>
+    <p class="departments-page__intro">
+      Every BBMP department that appears in five years of grievance data, ranked by the same methodology behind
+      each ward's Governance Score — resolution rate (40%), complaint volume relative to other departments (30%),
+      and the 6-month trend in complaint volume (30%). Citywide, not ward-by-ward.
+    </p>
+    <div id="departments-content"></div>
+  </main>
+
+  <div id="score-legend" class="score-legend score-legend--floating" hidden></div>
+
+  <script src="js/config.js"></script>
+  <script src="js/theme.js"></script>
+  <script src="js/colors.js"></script>
+  <script src="js/search.js"></script>
+  <script src="js/departments.js"></script>
+</body>
+</html>

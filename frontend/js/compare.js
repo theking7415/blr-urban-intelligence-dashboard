@@ -12,16 +12,20 @@ const legend = document.getElementById("score-legend");
 
 let wards = [];
 
-async function fetchJSON(url, timeoutMs = 8000) {
+async function fetchWithTimeout(url, timeoutMs = 8000) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    const res = await fetch(url, { signal: controller.signal });
-    if (!res.ok) throw new Error(`${url} returned ${res.status}`);
-    return await res.json();
+    return await fetch(url, { signal: controller.signal });
   } finally {
     clearTimeout(timer);
   }
+}
+
+async function fetchJSON(url, timeoutMs = 8000) {
+  const res = await fetchWithTimeout(url, timeoutMs);
+  if (!res.ok) throw new Error(`${url} returned ${res.status}`);
+  return await res.json();
 }
 
 const delay = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -43,6 +47,27 @@ async function fetchJSONWithRetry(url, { attempts = 5, onRetry } = {}) {
   throw lastErr;
 }
 
+// A 404 here is expected (a few wards have no matching grievance records —
+// see CLAUDE.md) and resolves to null rather than retrying or failing the
+// page; genuine network/server errors still retry like everything else. Used
+// for both /api/governance and /api/livability, which share this shape.
+async function fetchOrNull(url, { attempts = 5, onRetry } = {}) {
+  let lastErr;
+  for (let i = 1; i <= attempts; i++) {
+    try {
+      const res = await fetchWithTimeout(url);
+      if (res.status === 404) return null;
+      if (!res.ok) throw new Error(`${url} returned ${res.status}`);
+      return await res.json();
+    } catch (err) {
+      lastErr = err;
+      if (onRetry) onRetry(i, attempts);
+      if (i < attempts) await delay(2000);
+    }
+  }
+  throw lastErr;
+}
+
 function showMessage(html, isError = false, onRetryClick = null) {
   const retryButton = onRetryClick
     ? `<button type="button" class="compare-page__retry">Retry</button>`
@@ -55,13 +80,36 @@ function showMessage(html, isError = false, onRetryClick = null) {
   }
 }
 
-function wardMetaCard(feature, scores, side) {
+// One badge circle + label, or a muted dash when the score doesn't exist for
+// this ward (Governance/Livability aren't defined for all 198 — see CLAUDE.md).
+// `headline` renders a larger badge for Livability — the number this card
+// leads with — without disturbing the shared-column alignment the
+// Accessibility/Governance pair relies on (see .ward-card__badges-sub below).
+function badgeItem(label, score, { headline = false } = {}) {
+  const badgeClass = `ward-card__badge${headline ? " ward-card__badge--headline" : ""}`;
+  const badge = score != null
+    ? `<div class="${badgeClass}" style="background:${colorForAccessibilityScore(score)}">${score.toFixed(0)}</div>`
+    : `<div class="${badgeClass} ward-card__badge--muted">—</div>`;
+  return `
+    <div class="ward-card__badge-item${headline ? " ward-card__badge-item--headline" : ""}">
+      ${badge}
+      <span class="ward-card__badge-label">${label}</span>
+    </div>
+  `;
+}
+
+function wardMetaCard(feature, scores, governance, livability, side) {
   const props = feature.properties;
   const population = Math.round(props.POP_TOTAL).toLocaleString("en-IN");
-  const color = colorForAccessibilityScore(scores.accessibility_score);
   return `
     <div class="ward-card ward-card--${side}">
-      <div class="ward-card__badge" style="background:${color}">${scores.accessibility_score.toFixed(0)}</div>
+      <div class="ward-card__badges">
+        ${badgeItem("Livability", livability ? livability.livability_score : null, { headline: true })}
+        <div class="ward-card__badges-sub">
+          ${badgeItem("Accessibility", scores.accessibility_score)}
+          ${badgeItem("Governance", governance ? governance.governance_score : null)}
+        </div>
+      </div>
       <h2 class="ward-card__name">${props.WARD_NAME}</h2>
       <p class="ward-card__meta">Ward ${props.WARD_NO} · ${props.ASS_CONST1}</p>
       <dl class="ward-card__stats">
@@ -91,6 +139,24 @@ function rowsFor(scoresA, scoresB) {
     rows.push({ label: catA.label, a: catA.score, b: catB.score });
   }
   return rows;
+}
+
+// Single headline row — Livability has no sub-metrics of its own (it's just
+// the Accessibility/Governance average), so there's nothing to break out.
+function livabilityRowFor(livA, livB) {
+  return [{ label: "Livability (overall)", a: livA.livability_score, b: livB.livability_score, headline: true }];
+}
+
+// Same shape as rowsFor, but for the three governance sub-metrics — which
+// aren't array-shaped from the API (named fields, not a list), so built by
+// hand rather than looped like the accessibility categories.
+function governanceRowsFor(govA, govB) {
+  return [
+    { label: "Governance (overall)", a: govA.governance_score, b: govB.governance_score, headline: true },
+    { label: "Resolution rate", a: govA.resolution.score, b: govB.resolution.score },
+    { label: "Complaint volume", a: govA.volume.score, b: govB.volume.score },
+    { label: "Trend", a: govA.trend.score, b: govB.trend.score },
+  ];
 }
 
 // One mirrored row: Ward A's bar grows leftward from the centre label, Ward B's
@@ -131,18 +197,30 @@ function comparisonRow(row) {
   `;
 }
 
-function render(featureA, scoresA, featureB, scoresB) {
-  const rows = rowsFor(scoresA, scoresB).map(comparisonRow).join("");
+function render(featureA, scoresA, govA, livA, featureB, scoresB, govB, livB) {
+  const livabilityRows = (livA && livB) ? livabilityRowFor(livA, livB).map(comparisonRow).join("") : "";
+  const accessibilityRows =
+    `<div class="cmp-section-heading">Accessibility</div>` +
+    rowsFor(scoresA, scoresB).map(comparisonRow).join("");
+  const governanceSection = (govA && govB)
+    ? `<div class="cmp-section-heading">Governance</div>
+       ${governanceRowsFor(govA, govB).map(comparisonRow).join("")}`
+    : `<p class="cmp-governance-note">Governance data isn't available for one or both of these wards
+         (a few wards have no matching grievance records — see the ward profile for details).</p>`;
   content.innerHTML = `
     <div class="ward-cards">
-      ${wardMetaCard(featureA, scoresA, "a")}
-      ${wardMetaCard(featureB, scoresB, "b")}
+      ${wardMetaCard(featureA, scoresA, govA, livA, "a")}
+      ${wardMetaCard(featureB, scoresB, govB, livB, "b")}
     </div>
-    <div class="cmp-table">${rows}</div>
+    <div class="cmp-table">
+      ${livabilityRows}
+      ${accessibilityRows}
+      ${governanceSection}
+    </div>
     <p class="compare-page__note">
-      Scores are 0–100, higher = better served. Bar colour is the same score band used on the map.
+      Scores are 0–100, higher = better served/governed/lived-in. Bar colour is the same score band used on the map.
       Every score is population-normalised — see each ward's full profile for the underlying
-      facility counts.
+      facility counts and grievance figures.
     </p>
   `;
   legend.innerHTML = buildScoreLegendHTML("Score colour key");
@@ -154,13 +232,17 @@ async function loadComparison(aNo, bNo) {
   const onRetry = (attempt, attempts) =>
     showMessage(`Loading comparison… (retry ${attempt}/${attempts})`);
   try {
-    const [featureA, scoresA, featureB, scoresB] = await Promise.all([
+    const [featureA, scoresA, govA, livA, featureB, scoresB, govB, livB] = await Promise.all([
       fetchJSONWithRetry(`${API_BASE}/api/wards/${aNo}`, { onRetry }),
       fetchJSONWithRetry(`${API_BASE}/api/accessibility/${aNo}`, { onRetry }),
+      fetchOrNull(`${API_BASE}/api/governance/${aNo}`, { onRetry }),
+      fetchOrNull(`${API_BASE}/api/livability/${aNo}`, { onRetry }),
       fetchJSONWithRetry(`${API_BASE}/api/wards/${bNo}`, { onRetry }),
       fetchJSONWithRetry(`${API_BASE}/api/accessibility/${bNo}`, { onRetry }),
+      fetchOrNull(`${API_BASE}/api/governance/${bNo}`, { onRetry }),
+      fetchOrNull(`${API_BASE}/api/livability/${bNo}`, { onRetry }),
     ]);
-    render(featureA, scoresA, featureB, scoresB);
+    render(featureA, scoresA, govA, livA, featureB, scoresB, govB, livB);
   } catch (err) {
     console.error("Failed to load comparison after retries:", err);
     const reason = err.name === "AbortError"

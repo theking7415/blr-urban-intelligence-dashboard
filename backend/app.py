@@ -20,9 +20,13 @@ from backend.data import (
     load_ward_index,
 )
 from backend.scoring import (
+    all_anomalies,
+    all_department_scores,
     all_ward_governance_scores,
+    all_ward_livability_scores,
     all_ward_scores,
     ward_governance_score,
+    ward_livability_score,
     ward_score,
 )
 
@@ -117,6 +121,35 @@ def get_ward_governance(ward_no: int) -> dict:
     if score is None:
         raise HTTPException(status_code=404, detail=f"No governance score for WARD_NO={ward_no}")
     return score
+
+
+@app.get("/api/livability")
+def get_livability() -> list[dict]:
+    """Per-ward Livability scores (Accessibility/Governance average) — the
+    map's default colouring layer. Only 195 of 198 wards are scored (same set
+    as Governance — see backend/data.py load_governance())."""
+    return all_ward_livability_scores()
+
+
+@app.get("/api/livability/{ward_no}")
+def get_ward_livability(ward_no: int) -> dict:
+    """Livability Score for one ward, alongside its Accessibility/Governance components."""
+    score = ward_livability_score(ward_no)
+    if score is None:
+        raise HTTPException(status_code=404, detail=f"No livability score for WARD_NO={ward_no}")
+    return score
+
+
+@app.get("/api/departments")
+def get_departments() -> list[dict]:
+    """Department performance rankings from grievance data, best-to-worst."""
+    return all_department_scores()
+
+
+@app.get("/api/anomalies")
+def get_anomalies() -> list[dict]:
+    """Currently-flagged governance anomalies, most severe first."""
+    return all_anomalies()
 
 
 @app.get("/api/grievances/summary")

@@ -1,0 +1,134 @@
+.departments-page {
+  max-width: 880px;
+  margin: 0 auto;
+  padding: calc(var(--topbar-height) + 2rem) 1.5rem 3rem;
+}
+
+.departments-page__heading {
+  margin: 0 0 0.75rem;
+  font-size: 1.75rem;
+}
+
+.departments-page__intro {
+  margin: 0 0 2rem;
+  color: var(--chrome-muted);
+  font-size: 0.9rem;
+  line-height: 1.6;
+  max-width: 70ch;
+}
+
+.departments-page__message {
+  color: var(--chrome-muted);
+  text-align: center;
+  margin: 3rem 0;
+}
+
+.departments-page__message--error {
+  color: var(--accent);
+}
+
+.departments-page__retry {
+  display: block;
+  margin: 0.75rem auto 0;
+  border: none;
+  background: var(--accent);
+  color: #fff;
+  font: inherit;
+  font-weight: 600;
+  padding: 0.35rem 0.9rem;
+  border-radius: 5px;
+  cursor: pointer;
+}
+
+/* Ranked list of departments — same "card with a bar" language as the ward
+   page's category cards, just laid out as rows (rank + name + bar) instead
+   of a grid, since this is one long ranking rather than a handful of
+   side-by-side categories. */
+.dept-list {
+  border: 1px solid var(--ward-stroke);
+  border-radius: 10px;
+  background: var(--panel-bg);
+  overflow: hidden;
+}
+
+.dept-row {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.9rem 1.2rem;
+  border-bottom: 1px solid var(--bg);
+}
+
+.dept-row:last-child {
+  border-bottom: none;
+}
+
+.dept-row__rank {
+  flex: none;
+  width: 1.75rem;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: var(--chrome-muted);
+  font-size: 0.9rem;
+}
+
+.dept-row__main {
+  flex: 1;
+  min-width: 0;
+}
+
+.dept-row__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.75rem;
+  margin-bottom: 0.4rem;
+}
+
+.dept-row__name {
+  font-weight: 600;
+}
+
+.dept-row__score {
+  flex: none;
+  font-weight: 700;
+  font-size: 1.05rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.dept-row__bar-track {
+  height: 8px;
+  border-radius: 4px;
+  background: var(--bg);
+  overflow: hidden;
+  margin-bottom: 0.5rem;
+}
+
+.dept-row__bar-fill {
+  height: 100%;
+  border-radius: 4px;
+}
+
+.dept-row__detail {
+  font-size: 0.8rem;
+  color: var(--chrome-muted);
+  margin: 0;
+  line-height: 1.5;
+}
+
+@media (max-width: 640px) {
+  .dept-row {
+    padding: 0.8rem 1rem;
+  }
+
+  .dept-row__rank {
+    width: 1.4rem;
+    font-size: 0.8rem;
+  }
+}
+
+@media (max-width: 480px) {
+  .departments-page {
+    padding: calc(var(--topbar-height) + 1.25rem) 1rem 2rem;
+  }
+}
