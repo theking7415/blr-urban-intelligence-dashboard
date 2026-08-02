@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Flagged anomalies — Bengaluru Urban Intelligence Platform</title>
+<link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="css/anomalies.css">
+</head>
+<body>
+  <header class="topbar">
+    <span class="topbar__title">Bengaluru Urban Intelligence Platform</span>
+    <span class="topbar__subtitle">Flagged anomalies</span>
+    <span class="topbar__spacer"></span>
+    <div class="ward-search" id="ward-search">
+      <input type="text" id="ward-search-input" class="ward-search__input" placeholder="Search wards…"
+        autocomplete="off" role="combobox" aria-expanded="false" aria-controls="ward-search-results"
+        aria-autocomplete="list" aria-label="Search wards">
+      <ul id="ward-search-results" class="ward-search__results" role="listbox" aria-label="Ward suggestions" hidden></ul>
+    </div>
+    <nav class="topbar__nav">
+      <a class="topbar__link" href="map.html">Map</a>
+      <a class="topbar__link" href="compare.html">Compare</a>
+      <a class="topbar__link" href="departments.html">Departments</a>
+      <a class="topbar__link topbar__link--active" href="anomalies.html">Anomalies</a>
+      <button id="theme-toggle" class="topbar__theme-toggle" type="button" aria-label="Toggle theme">🌙</button>
+    </nav>
+  </header>
+
+  <main class="anomalies-page">
+    <h1 class="anomalies-page__heading">Flagged governance anomalies</h1>
+    <p class="anomalies-page__intro">
+      Wards whose complaint volume, resolution rate, or 6-month trend is a statistical outlier relative to their
+      peers (more than two standard deviations from the citywide average) — not a prediction, just a flag that
+      something about this ward's grievance pattern is unusual and may be worth a closer look.
+    </p>
+    <div id="anomalies-content"></div>
+  </main>
+
+  <div id="score-legend" class="score-legend score-legend--floating" hidden></div>
+
+  <script src="js/config.js"></script>
+  <script src="js/theme.js"></script>
+  <script src="js/colors.js"></script>
+  <script src="js/search.js"></script>
+  <script src="js/anomalies.js"></script>
+</body>
+</html>

@@ -168,18 +168,34 @@
   background: var(--panel-bg);
   border: 1px solid var(--ward-stroke);
   border-radius: 6px;
-  padding: 0.5rem;
+  padding: 0.6rem 0.55rem;
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12);
   font-size: 0.85rem;
 }
 
-.layer-toggle__title {
+/* Control heading ("Map layer") — names the whole control, so it sits apart
+   from the group labels below it and never reads as a section of its own. */
+.layer-toggle__heading {
   font-size: 0.72rem;
+  font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.06em;
   color: var(--chrome-muted);
-  margin-bottom: 0.4rem;
+  margin-bottom: 0.45rem;
   padding: 0 0.15rem;
+}
+
+/* Section labels ("Accessibility" / "Governance"). The rule + extra top margin
+   is what visually splits the list into groups. */
+.layer-toggle__group {
+  font-size: 0.7rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--chrome-muted);
+  margin: 0.65rem 0 0.3rem;
+  padding: 0.55rem 0.15rem 0;
+  border-top: 1px solid var(--ward-stroke);
 }
 
 .layer-toggle__option {
@@ -188,11 +204,16 @@
   text-align: left;
   border: none;
   background: none;
-  padding: 0.32rem 0.45rem;
+  padding: 0.36rem 0.5rem;
   border-radius: 4px;
   cursor: pointer;
   color: var(--chrome);
   font: inherit;
+  line-height: 1.25;
+}
+
+.layer-toggle__option + .layer-toggle__option {
+  margin-top: 0.1rem;
 }
 
 .layer-toggle__option:hover {
