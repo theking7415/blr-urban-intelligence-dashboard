@@ -148,7 +148,7 @@ Uses population density growth trends and current infrastructure levels to flag 
 
 ## The AI Assistant
 
-A chat interface powered by the Claude API. It answers natural language questions like:
+A chat interface powered by the Gemini API (see CLAUDE.md § Notes for why Gemini over Claude). It answers natural language questions like:
 - *"Which ward has the worst access to hospitals?"*
 - *"Why is Ward 152 flagged as at-risk?"*
 - *"Compare Whitefield and Indiranagar on public transport."*
@@ -165,9 +165,9 @@ Every answer is grounded in the platform's actual computed metrics. The assistan
 | Frontend | HTML / CSS / JavaScript |
 | Maps | Leaflet.js |
 | Charts | Chart.js |
-| Backend | Python (Flask or FastAPI — TBD) |
+| Backend | Python (FastAPI) |
 | Data / ML | pandas, scikit-learn |
-| AI Assistant | Claude API (claude-sonnet-4-6) |
+| AI Assistant | Gemini API (gemini-flash-latest) |
 | Hosting | Vercel (frontend) + Render or Railway (backend) |
 
 ---
@@ -195,7 +195,7 @@ bengaluru-urban-intelligence/
 │   ├── scoring.py            # Accessibility, Governance, and Livability calculations
 │   ├── recommender.py        # Recommendation engine
 │   ├── foresight.py          # Risk model
-│   └── assistant.py          # Claude API integration
+│   └── assistant.py          # Gemini API integration
 │
 ├── frontend/
 │   ├── index.html            # Homepage
@@ -247,7 +247,7 @@ Set up the shared infrastructure both modules depend on.
 **Deliverable:** The map opens on Livability by default, with Accessibility and Governance available as toggles underneath.
 
 ### Phase 4 — AI Assistant (Weeks 5.5–6.5)
-- Wire up Claude API on the backend
+- Wire up Gemini API on the backend
 - Design prompt structure that grounds answers in ward metrics
 - Build chat interface with a clean, non-generic design
 - Test and refine against a set of sample questions
@@ -283,7 +283,7 @@ Set up the shared infrastructure both modules depend on.
 
 Two people. General split:
 
-**Person A — Data, backend, ML.** Data cleaning and merging, scoring logic, recommendation engine, foresight model, anomaly detection, Claude API integration, backend routes.
+**Person A — Data, backend, ML.** Data cleaning and merging, scoring logic, recommendation engine, foresight model, anomaly detection, Gemini API integration, backend routes.
 
 **Person B — Frontend, maps, design.** Leaflet map and interactions, page layouts, chat interface, ward deep-dive, comparison views, visual design and mobile responsiveness.
 
