@@ -1,8 +1,14 @@
 // Compare-two-wards page. Ward choice lives in the URL (?a=<no>&b=<no>) so a
 // given comparison is linkable and survives a refresh.
 //
-// API_BASE (config.js) and colorForAccessibilityScore (colors.js) come from
-// scripts loaded before this one.
+// API_BASE (config.js), the two score ramps (colors.js) and the Foresight flag
+// labels (foresight.js) come from scripts loaded before this one.
+//
+// NOTE ON POLARITY: every section on this page except Foresight is
+// higher = better. Foresight's Infrastructure Risk runs the other way, so the
+// rows carry a `ramp` and every place that decides a colour or picks a winner
+// reads it — see comparisonRow. Getting this wrong would silently award the
+// "lead" to whichever ward is in more trouble.
 
 const selectA = document.getElementById("ward-a");
 const selectB = document.getElementById("ward-b");
@@ -85,10 +91,18 @@ function showMessage(html, isError = false, onRetryClick = null) {
 // `headline` renders a larger badge for Livability — the number this card
 // leads with — without disturbing the shared-column alignment the
 // Accessibility/Governance pair relies on (see .ward-card__badges-sub below).
-function badgeItem(label, score, { headline = false } = {}) {
+function badgeItem(label, score, { headline = false, ramp = "score" } = {}) {
   const badgeClass = `ward-card__badge${headline ? " ward-card__badge--headline" : ""}`;
+  // The risk ramp's two lightest classes can't carry the stylesheet's white
+  // badge text, so risk badges set their own foreground (see colors.js).
+  const background = score != null
+    ? (ramp === "risk" ? colorForRiskScore(score) : colorForAccessibilityScore(score))
+    : null;
+  const style = ramp === "risk"
+    ? `background:${background}; color:${textColorForBackground(background)}`
+    : `background:${background}`;
   const badge = score != null
-    ? `<div class="${badgeClass}" style="background:${colorForAccessibilityScore(score)}">${score.toFixed(0)}</div>`
+    ? `<div class="${badgeClass}" style="${style}">${score.toFixed(0)}</div>`
     : `<div class="${badgeClass} ward-card__badge--muted">—</div>`;
   return `
     <div class="ward-card__badge-item${headline ? " ward-card__badge-item--headline" : ""}">
@@ -98,7 +112,21 @@ function badgeItem(label, score, { headline = false } = {}) {
   `;
 }
 
-function wardMetaCard(feature, scores, governance, livability, side) {
+// Compact flag pills — names only. The full "what this means" explanation for
+// each lives on the ward profile (linked below the card); repeating it twice
+// over on a side-by-side page would bury the comparison itself.
+function foresightFlagPills(foresight) {
+  if (!foresight) return "";
+  if (!foresight.flags.length) {
+    return `<p class="ward-card__flags ward-card__flags--none">No Foresight flags</p>`;
+  }
+  const pills = foresight.flags
+    .map((f) => `<span class="ward-card__flag">${FORESIGHT_FLAG_LABELS[f] || f}</span>`)
+    .join("");
+  return `<p class="ward-card__flags">${pills}</p>`;
+}
+
+function wardMetaCard(feature, scores, governance, livability, foresight, side) {
   const props = feature.properties;
   const population = Math.round(props.POP_TOTAL).toLocaleString("en-IN");
   return `
@@ -108,6 +136,7 @@ function wardMetaCard(feature, scores, governance, livability, side) {
         <div class="ward-card__badges-sub">
           ${badgeItem("Accessibility", scores.accessibility_score)}
           ${badgeItem("Governance", governance ? governance.governance_score : null)}
+          ${badgeItem("Risk", foresight ? foresight.infrastructure_risk : null, { ramp: "risk" })}
         </div>
       </div>
       <h2 class="ward-card__name">${props.WARD_NAME}</h2>
@@ -117,6 +146,7 @@ function wardMetaCard(feature, scores, governance, livability, side) {
         <dt>Area</dt><dd>${props.AREA_SQ_KM} sq km</dd>
         <dt>Reservation</dt><dd>${props.RESERVATIO}</dd>
       </dl>
+      ${foresightFlagPills(foresight)}
       <a class="ward-card__link" href="ward.html?ward=${props.WARD_NO}">Full profile →</a>
     </div>
   `;
@@ -159,6 +189,17 @@ function governanceRowsFor(govA, govB) {
   ];
 }
 
+// Foresight rows. `ramp: "risk"` flips both the colour ramp and the
+// who's-winning logic in comparisonRow — on these three rows the LOWER number
+// is the better-off ward.
+function foresightRowsFor(foreA, foreB) {
+  return [
+    { label: "Infrastructure risk", a: foreA.infrastructure_risk, b: foreB.infrastructure_risk, headline: true, ramp: "risk" },
+    { label: "Growth pressure", a: foreA.growth.growth_pressure, b: foreB.growth.growth_pressure, ramp: "risk" },
+    { label: "Service erosion", a: foreA.service.service_erosion_score, b: foreB.service.service_erosion_score, ramp: "risk" },
+  ];
+}
+
 // One mirrored row: Ward A's bar grows leftward from the centre label, Ward B's
 // grows rightward, so the gap between them is visible at a glance. Bars are
 // coloured by the shared accessibility ramp (colour = score band, same as the
@@ -166,21 +207,24 @@ function governanceRowsFor(govA, govB) {
 // never by colour alone.
 function comparisonRow(row) {
   const { a, b } = row;
+  const isRisk = row.ramp === "risk";
+  const color = isRisk ? colorForRiskScore : colorForAccessibilityScore;
   const diff = a - b;
-  let verdict;
-  if (Math.abs(diff) < 0.05) {
-    verdict = `<span class="cmp-row__diff cmp-row__diff--tie">tie</span>`;
-  } else {
-    const leader = diff > 0 ? "A" : "B";
-    verdict = `<span class="cmp-row__diff cmp-row__diff--${leader.toLowerCase()}">
-      ${Math.abs(diff).toFixed(1)} ${diff > 0 ? "◀" : "▶"}</span>`;
-  }
+  const tie = Math.abs(diff) < 0.05;
+  // Which ward is better off. On a risk row that's the SMALLER number — the
+  // arrow and the highlighted score must point at the ward in less trouble,
+  // not simply at the bigger figure.
+  const aAhead = isRisk ? diff < 0 : diff > 0;
+  const verdict = tie
+    ? `<span class="cmp-row__diff cmp-row__diff--tie">tie</span>`
+    : `<span class="cmp-row__diff cmp-row__diff--${aAhead ? "a" : "b"}">
+        ${Math.abs(diff).toFixed(1)} ${aAhead ? "◀" : "▶"}</span>`;
   return `
-    <div class="cmp-row${row.headline ? " cmp-row--headline" : ""}">
+    <div class="cmp-row${row.headline ? " cmp-row--headline" : ""}${isRisk ? " cmp-row--risk" : ""}">
       <div class="cmp-side cmp-side--a">
-        <span class="cmp-score${a >= b ? " cmp-score--lead" : ""}">${a.toFixed(0)}</span>
+        <span class="cmp-score${tie || aAhead ? " cmp-score--lead" : ""}">${a.toFixed(0)}</span>
         <div class="cmp-track cmp-track--a">
-          <div class="cmp-fill" style="width:${a}%; background:${colorForAccessibilityScore(a)}"></div>
+          <div class="cmp-fill" style="width:${a}%; background:${color(a)}"></div>
         </div>
       </div>
       <div class="cmp-middle">
@@ -189,15 +233,15 @@ function comparisonRow(row) {
       </div>
       <div class="cmp-side cmp-side--b">
         <div class="cmp-track cmp-track--b">
-          <div class="cmp-fill" style="width:${b}%; background:${colorForAccessibilityScore(b)}"></div>
+          <div class="cmp-fill" style="width:${b}%; background:${color(b)}"></div>
         </div>
-        <span class="cmp-score${b >= a ? " cmp-score--lead" : ""}">${b.toFixed(0)}</span>
+        <span class="cmp-score${tie || !aAhead ? " cmp-score--lead" : ""}">${b.toFixed(0)}</span>
       </div>
     </div>
   `;
 }
 
-function render(featureA, scoresA, govA, livA, featureB, scoresB, govB, livB) {
+function render(featureA, scoresA, govA, livA, foreA, featureB, scoresB, govB, livB, foreB) {
   const livabilityRows = (livA && livB) ? livabilityRowFor(livA, livB).map(comparisonRow).join("") : "";
   const accessibilityRows =
     `<div class="cmp-section-heading">Accessibility</div>` +
@@ -207,23 +251,38 @@ function render(featureA, scoresA, govA, livA, featureB, scoresB, govB, livB) {
        ${governanceRowsFor(govA, govB).map(comparisonRow).join("")}`
     : `<p class="cmp-governance-note">Governance data isn't available for one or both of these wards
          (a few wards have no matching grievance records — see the ward profile for details).</p>`;
+  // Foresight sits last and is visually separated, because it is the one
+  // section where a longer bar is bad news.
+  const foresightSection = (foreA && foreB)
+    ? `<div class="cmp-section-heading cmp-section-heading--risk">
+         Foresight <span class="cmp-section-heading__polarity">lower = better</span>
+       </div>
+       ${foresightRowsFor(foreA, foreB).map(comparisonRow).join("")}`
+    : "";
   content.innerHTML = `
     <div class="ward-cards">
-      ${wardMetaCard(featureA, scoresA, govA, livA, "a")}
-      ${wardMetaCard(featureB, scoresB, govB, livB, "b")}
+      ${wardMetaCard(featureA, scoresA, govA, livA, foreA, "a")}
+      ${wardMetaCard(featureB, scoresB, govB, livB, foreB, "b")}
     </div>
     <div class="cmp-table">
       ${livabilityRows}
       ${accessibilityRows}
       ${governanceSection}
+      ${foresightSection}
     </div>
     <p class="compare-page__note">
-      Scores are 0–100, higher = better served/governed/lived-in. Bar colour is the same score band used on the map.
-      Every score is population-normalised — see each ward's full profile for the underlying
-      facility counts and grievance figures.
+      Livability, Accessibility and Governance are 0–100, higher = better served/governed/lived-in.
+      <strong>Foresight's Infrastructure Risk runs the other way</strong> — higher means more at risk,
+      so on those rows the shorter bar is the better-off ward, and they use their own purple colour
+      key. Every score is population-normalised — see each ward's full profile for the underlying
+      facility counts, grievance figures, and what each Foresight flag means.
     </p>
   `;
-  legend.innerHTML = buildScoreLegendHTML("Score colour key");
+  // Two keys: the page now mixes both ramps, and one key claiming
+  // "higher = better served" would misdescribe the Foresight rows.
+  legend.innerHTML =
+    buildScoreLegendHTML("Score colour key") +
+    ((foreA && foreB) ? buildRiskLegendHTML("Infrastructure risk") : "");
   legend.hidden = false;
 }
 
@@ -232,17 +291,19 @@ async function loadComparison(aNo, bNo) {
   const onRetry = (attempt, attempts) =>
     showMessage(`Loading comparison… (retry ${attempt}/${attempts})`);
   try {
-    const [featureA, scoresA, govA, livA, featureB, scoresB, govB, livB] = await Promise.all([
+    const [featureA, scoresA, govA, livA, foreA, featureB, scoresB, govB, livB, foreB] = await Promise.all([
       fetchJSONWithRetry(`${API_BASE}/api/wards/${aNo}`, { onRetry }),
       fetchJSONWithRetry(`${API_BASE}/api/accessibility/${aNo}`, { onRetry }),
       fetchOrNull(`${API_BASE}/api/governance/${aNo}`, { onRetry }),
       fetchOrNull(`${API_BASE}/api/livability/${aNo}`, { onRetry }),
+      fetchOrNull(`${API_BASE}/api/foresight/${aNo}`, { onRetry }),
       fetchJSONWithRetry(`${API_BASE}/api/wards/${bNo}`, { onRetry }),
       fetchJSONWithRetry(`${API_BASE}/api/accessibility/${bNo}`, { onRetry }),
       fetchOrNull(`${API_BASE}/api/governance/${bNo}`, { onRetry }),
       fetchOrNull(`${API_BASE}/api/livability/${bNo}`, { onRetry }),
+      fetchOrNull(`${API_BASE}/api/foresight/${bNo}`, { onRetry }),
     ]);
-    render(featureA, scoresA, govA, livA, featureB, scoresB, govB, livB);
+    render(featureA, scoresA, govA, livA, foreA, featureB, scoresB, govB, livB, foreB);
   } catch (err) {
     console.error("Failed to load comparison after retries:", err);
     const reason = err.name === "AbortError"

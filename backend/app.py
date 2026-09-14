@@ -27,9 +27,11 @@ from backend.data import (
 from backend.scoring import (
     all_anomalies,
     all_department_scores,
+    all_ward_foresight_scores,
     all_ward_governance_scores,
     all_ward_livability_scores,
     all_ward_scores,
+    ward_foresight_score,
     ward_governance_score,
     ward_livability_score,
     ward_score,
@@ -142,6 +144,26 @@ def get_ward_livability(ward_no: int) -> dict:
     score = ward_livability_score(ward_no)
     if score is None:
         raise HTTPException(status_code=404, detail=f"No livability score for WARD_NO={ward_no}")
+    return score
+
+
+@app.get("/api/foresight")
+def get_foresight() -> list[dict]:
+    """Per-ward Infrastructure Risk Scores (Foresight module) for map colouring.
+
+    All 198 wards are scored. Note this is the platform's only higher-is-worse
+    score — see scripts/compute_foresight.py.
+    """
+    return all_ward_foresight_scores()
+
+
+@app.get("/api/foresight/{ward_no}")
+def get_ward_foresight(ward_no: int) -> dict:
+    """Full Foresight breakdown for one ward — growth projection, what the
+    Accessibility Score falls to under it, per-category erosion, and flags."""
+    score = ward_foresight_score(ward_no)
+    if score is None:
+        raise HTTPException(status_code=404, detail=f"No foresight score for WARD_NO={ward_no}")
     return score
 
 
