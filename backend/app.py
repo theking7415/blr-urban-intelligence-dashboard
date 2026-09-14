@@ -9,9 +9,14 @@ are implemented — see README.md § Project structure.
 
 Run locally with: .venv/bin/uvicorn backend.app:app --reload
 """
+from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel
 
+load_dotenv()
+
+from backend.assistant import ask as assistant_ask
 from backend.data import (
     AMENITY_CATEGORIES,
     load_amenities,
@@ -36,7 +41,7 @@ app = FastAPI(title="Bengaluru Urban Intelligence Platform API")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
-    allow_methods=["GET"],
+    allow_methods=["GET", "POST"],
     allow_headers=["*"],
 )
 
@@ -150,6 +155,24 @@ def get_departments() -> list[dict]:
 def get_anomalies() -> list[dict]:
     """Currently-flagged governance anomalies, most severe first."""
     return all_anomalies()
+
+
+class AssistantQuestion(BaseModel):
+    question: str
+
+
+@app.post("/api/assistant")
+def post_assistant_question(body: AssistantQuestion) -> dict:
+    """Answer a natural-language question, grounded in already-computed
+    ward metrics (see backend/assistant.py). Returns the answer plus which
+    ward numbers it was grounded in, so the frontend can link out to them."""
+    question = body.question.strip()
+    if not question:
+        raise HTTPException(status_code=400, detail="question must not be empty")
+    try:
+        return assistant_ask(question)
+    except RuntimeError as e:
+        raise HTTPException(status_code=503, detail=str(e))
 
 
 @app.get("/api/grievances/summary")

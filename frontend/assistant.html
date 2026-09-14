@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Assistant — Bengaluru Urban Intelligence Platform</title>
+<link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="css/assistant.css">
+</head>
+<body>
+  <header class="topbar">
+    <span class="topbar__title">Bengaluru Urban Intelligence Platform</span>
+    <span class="topbar__subtitle">Assistant</span>
+    <span class="topbar__spacer"></span>
+    <div class="ward-search" id="ward-search">
+      <input type="text" id="ward-search-input" class="ward-search__input" placeholder="Search wards…"
+        autocomplete="off" role="combobox" aria-expanded="false" aria-controls="ward-search-results"
+        aria-autocomplete="list" aria-label="Search wards">
+      <ul id="ward-search-results" class="ward-search__results" role="listbox" aria-label="Ward suggestions" hidden></ul>
+    </div>
+    <nav class="topbar__nav">
+      <a class="topbar__link" href="map.html">Map</a>
+      <a class="topbar__link" href="compare.html">Compare</a>
+      <a class="topbar__link" href="departments.html">Departments</a>
+      <a class="topbar__link" href="anomalies.html">Anomalies</a>
+      <a class="topbar__link topbar__link--active" href="assistant.html">Assistant</a>
+      <button id="theme-toggle" class="topbar__theme-toggle" type="button" aria-label="Toggle theme">🌙</button>
+    </nav>
+  </header>
+
+  <main class="assistant-page">
+    <h1 class="assistant-page__heading">Ask the assistant</h1>
+    <p class="assistant-page__intro">
+      Ask about any ward's Accessibility, Governance, or Livability score, or compare two wards — every
+      answer is grounded in the platform's actual computed metrics. Foresight and the Recommendation
+      Engine aren't built yet, so questions that depend on those will come back marked as such rather
+      than guessed at.
+    </p>
+
+    <div id="assistant-log" class="assistant-log" aria-live="polite"></div>
+
+    <div class="assistant-suggestions" id="assistant-suggestions">
+      <span class="assistant-suggestions__label">Try:</span>
+      <button type="button" class="assistant-suggestion">Which ward has the worst access to hospitals?</button>
+      <button type="button" class="assistant-suggestion">Why is Ward 152 flagged as at-risk?</button>
+      <button type="button" class="assistant-suggestion">Compare Jayanagar and Koramangala on governance.</button>
+      <button type="button" class="assistant-suggestion">Where would you build a new hospital and why?</button>
+    </div>
+
+    <form id="assistant-form" class="assistant-form">
+      <input type="text" id="assistant-input" class="assistant-form__input"
+        placeholder="Ask a question about any ward…" autocomplete="off" aria-label="Ask a question">
+      <button type="submit" class="assistant-form__submit">Ask</button>
+    </form>
+  </main>
+
+  <script src="js/config.js"></script>
+  <script src="js/theme.js"></script>
+  <script src="js/colors.js"></script>
+  <script src="js/search.js"></script>
+  <script src="js/assistant-shared.js"></script>
+  <script src="js/assistant.js"></script>
+</body>
+</html>
