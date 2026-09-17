@@ -113,12 +113,66 @@ const AssistantShared = (() => {
     return div.innerHTML;
   }
 
-  function wardLinks(wardNos) {
-    if (!wardNos || !wardNos.length) return "";
-    const links = wardNos
-      .map((no) => `<a href="ward.html?ward=${no}">Ward ${no}</a>`)
-      .join(", ");
-    return `<div class="assistant-msg__wards">Grounded in: ${links}</div>`;
+  // Gemini answers come back as Markdown, so a raw dump showed literal "**"
+  // and "*" in the chat bubbles. This renders the small subset the model
+  // actually emits — bold, italic, inline code, bullet lists, headings —
+  // and nothing else. escapeHTML() always runs FIRST, so the only tags in
+  // the result are the ones added here; model output can never inject HTML.
+  function inlineMarkdown(text) {
+    return text
+      .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
+      .replace(/(^|[^*])\*(?!\s)([^*\n]+?)\*/g, "$1<em>$2</em>")
+      .replace(/`([^`\n]+)`/g, "<code>$1</code>");
+  }
+
+  function renderMarkdown(raw) {
+    const lines = escapeHTML(raw || "").split("\n");
+    let html = "";
+    let inList = null;
+    let blankRun = false;
+
+    for (const line of lines) {
+      const bullet = line.match(/^\s*[*+-]\s+(.+)$/);
+      const numbered = bullet ? null : line.match(/^\s*\d+[.)]\s+(.+)$/);
+      const item = bullet || numbered;
+      if (item) {
+        const tag = bullet ? "ul" : "ol";
+        if (inList && inList !== tag) {
+          html += `</${inList}>`;
+          inList = null;
+        }
+        if (!inList) {
+          html += `<${tag} class="assistant-msg__list">`;
+          inList = tag;
+        }
+        html += `<li>${inlineMarkdown(item[1])}</li>`;
+        blankRun = false;
+        continue;
+      }
+
+      if (inList) {
+        html += `</${inList}>`;
+        inList = null;
+        blankRun = false;
+      }
+
+      if (!line.trim()) {
+        blankRun = true;
+        continue;
+      }
+
+      // A list already renders as its own block, so don't add a break after it.
+      if (html && !/<\/[uo]l>$/.test(html)) html += blankRun ? "<br><br>" : "<br>";
+      blankRun = false;
+
+      const heading = line.match(/^\s*#{1,6}\s+(.+)$/);
+      html += heading
+        ? `<strong>${inlineMarkdown(heading[1])}</strong>`
+        : inlineMarkdown(line);
+    }
+
+    if (inList) html += `</${inList}>`;
+    return html;
   }
 
   function appendQuestion(log, question) {
@@ -141,10 +195,7 @@ const AssistantShared = (() => {
 
   function resolveAnswer(log, el, data) {
     el.classList.remove("assistant-msg--pending");
-    el.innerHTML = `
-      <div class="assistant-msg__bubble">${escapeHTML(data.answer).replace(/\n/g, "<br>")}</div>
-      ${wardLinks(data.wards)}
-    `;
+    el.innerHTML = `<div class="assistant-msg__bubble">${renderMarkdown(data.answer)}</div>`;
     log.scrollTop = log.scrollHeight;
   }
 
@@ -182,10 +233,7 @@ const AssistantShared = (() => {
       if (entry.status === "done") {
         const answerEl = document.createElement("div");
         answerEl.className = "assistant-msg assistant-msg--answer";
-        answerEl.innerHTML = `
-          <div class="assistant-msg__bubble">${escapeHTML(entry.answer).replace(/\n/g, "<br>")}</div>
-          ${wardLinks(entry.wards)}
-        `;
+        answerEl.innerHTML = `<div class="assistant-msg__bubble">${renderMarkdown(entry.answer)}</div>`;
         log.appendChild(answerEl);
       } else {
         const el = document.createElement("div");

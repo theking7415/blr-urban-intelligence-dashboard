@@ -114,6 +114,31 @@ Per ward:
 | Complaint Volume (normalised) | 30% | Complaints per 10,000 estimated residents |
 | Trend Direction | 30% | Whether resolution rate is improving or worsening over the past 6 months |
 
+### Infrastructure Risk / Foresight (0–100, higher = worse)
+Per ward. The only score here where a high number is bad.
+
+Foresight exists because the Accessibility Score divides today's facilities by the **2011** census
+population, and Bengaluru's peripheral wards were nearly empty in 2011 — so the wards growing fastest
+currently post some of the best per-capita scores in the city (measured across all 198 wards, growth
+pressure and the accessibility deficit are *negatively* correlated, r = −0.59). Rather than blend
+"growth" and "current deficit" into a risk number, the model projects the population forward and
+recomputes the score:
+
+1. **Growth Pressure (0–100)** — density headroom (70%, inverse of 2011 population density, log-scaled)
+   and peripherality (30%, ward centroid distance from the city centre). A structural proxy, since no
+   ward-level population projection exists for Bengaluru.
+2. **Population projection** — growth pressure mapped linearly onto 0–120% growth over a 2011→2035
+   horizon. An explicitly documented *scenario*, not a forecast.
+3. **Projected Accessibility Score** — identical facilities, catchments and 0–100 caps as today's
+   published score; only the population denominator changes.
+4. **Infrastructure Risk** — 60% projected service shortfall (`100 − projected accessibility`) +
+   40% service erosion (points of score lost to growth, P95-scaled).
+
+Runs on facility and census data only — the Governance Score is deliberately not an input, per the
+note below. Each ward also carries plain-language **flags** (rapid growth, steep erosion, projected
+shortfall, slips behind the city, and per-category gaps) with a "what this means" explanation quoting
+the ward's own numbers and the citywide cutoff behind each one.
+
 ### Livability Score (0–100)
 A simple average of the ward's Accessibility Score and Governance Score, shown as the map's default view for a quick citywide read.
 
@@ -167,7 +192,7 @@ Every answer is grounded in the platform's actual computed metrics. The assistan
 | Charts | Chart.js |
 | Backend | Python (FastAPI) |
 | Data / ML | pandas, scikit-learn |
-| AI Assistant | Gemini API (gemini-flash-latest) |
+| AI Assistant | Gemini API (gemini-3.5-flash-lite) |
 | Hosting | Vercel (frontend) + Render or Railway (backend) |
 
 ---
@@ -192,9 +217,9 @@ bengaluru-urban-intelligence/
 │
 ├── backend/
 │   ├── app.py                # API routes
-│   ├── scoring.py            # Accessibility, Governance, and Livability calculations
+│   ├── scoring.py            # Read side for every score: Accessibility,
+│   │                         #   Governance, Livability, Foresight
 │   ├── recommender.py        # Recommendation engine
-│   ├── foresight.py          # Risk model
 │   └── assistant.py          # Gemini API integration
 │
 ├── frontend/

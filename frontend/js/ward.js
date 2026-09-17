@@ -130,7 +130,98 @@ function governanceHero(governance) {
   `;
 }
 
-function render(wardFeature, accessibility, governance, livability) {
+// --- Foresight (Phase 5) ---------------------------------------------------
+// Risk uses its own purple ramp (higher = worse); the projected *accessibility*
+// numbers inside the section stay on the orange score ramp, because a projected
+// Accessibility Score is still an accessibility score and should read as the
+// same kind of number as the one above it on the page.
+
+// One category card showing today's score and what it falls to. Both bars sit
+// in the same track so the gap between them IS the finding — the solid bar is
+// the projection, and the pale remainder behind it is what growth takes away.
+function projectionCard(cat) {
+  const nowColor = colorForAccessibilityScore(cat.score);
+  const projectedColor = colorForAccessibilityScore(cat.projected_score);
+  return `
+    <div class="category-card">
+      <div class="category-card__head">
+        <span class="category-card__label">${cat.label}</span>
+        <span class="category-card__score">
+          <span class="projection-card__now">${cat.score.toFixed(0)}</span>
+          <span class="projection-card__arrow">→</span>${cat.projected_score.toFixed(0)}
+        </span>
+      </div>
+      <div class="category-card__bar-track projection-card__bar-track">
+        <div class="projection-card__bar-now" style="width:${cat.score}%; background:${nowColor}"></div>
+        <div class="projection-card__bar-projected"
+             style="width:${cat.projected_score}%; background:${projectedColor}"></div>
+      </div>
+      <p class="category-card__detail">
+        ${cat.erosion < 0.05
+          ? "Essentially unchanged under the projection."
+          : `Loses ${cat.erosion.toFixed(1)} points to population growth alone — same facilities, more people.`}
+      </p>
+    </div>
+  `;
+}
+
+// Flags + their plain-language explanations. Copy comes from js/foresight.js,
+// shared so the map and this page can never describe a flag differently.
+function foresightFlags(foresight) {
+  if (!foresight.flags.length) {
+    return `<p class="foresight-flags__none">${foresightNoFlagsNote(foresight)}</p>`;
+  }
+  const items = foresight.flags
+    .map(
+      (flag) => `
+      <li class="foresight-flag">
+        <span class="foresight-flag__label">${FORESIGHT_FLAG_LABELS[flag] || flag}</span>
+        <p class="foresight-flag__detail">${foresightFlagExplanation(foresight, flag)}</p>
+      </li>`
+    )
+    .join("");
+  return `<ul class="foresight-flags">${items}</ul>`;
+}
+
+function foresightSection(foresight) {
+  if (!foresight) return "";
+  const color = colorForRiskScore(foresight.infrastructure_risk);
+  const projectionCards = foresight.categories.map(projectionCard).join("");
+  return `
+    <h2 class="section-heading">Foresight — is this ward on track to fall behind?</h2>
+
+    <div class="score-hero score-hero--risk">
+      <div class="score-hero__badge"
+           style="background:${color}; color:${textColorForBackground(color)}">
+        ${foresight.infrastructure_risk.toFixed(0)}
+      </div>
+      <div>
+        <p class="score-hero__label">
+          Infrastructure Risk
+          <span class="risk-band risk-band--${foresight.risk_band.toLowerCase().replace(/ /g, "-")}">
+            ${foresight.risk_band}
+          </span>
+        </p>
+        <p class="score-hero__note score-hero__note--wide">${foresightRiskMeaning(foresight)}</p>
+      </div>
+    </div>
+
+    <p class="foresight-caveat">
+      A risk indicator, not a prediction. No ward-level population projection exists for Bengaluru, so
+      growth here is a documented scenario built from how much room a ward has left to build in and how
+      far out it sits — not a demographic forecast. It reads the facility and census data only; the
+      Governance Score is deliberately not an input.
+    </p>
+
+    <h3 class="subsection-heading">If the city builds nothing more here</h3>
+    <div class="category-grid">${projectionCards}</div>
+
+    <h3 class="subsection-heading">What's flagged, and what it means</h3>
+    ${foresightFlags(foresight)}
+  `;
+}
+
+function render(wardFeature, accessibility, governance, livability, foresight) {
   const props = wardFeature.properties;
   const population = Math.round(props.POP_TOTAL).toLocaleString("en-IN");
   const accColor = colorForAccessibilityScore(accessibility.accessibility_score);
@@ -175,12 +266,20 @@ function render(wardFeature, accessibility, governance, livability) {
 
     ${governanceSection}
 
+    ${foresightSection(foresight)}
+
     <div class="modules-note">
-      <strong>Coming in later phases:</strong> the AI Assistant, Foresight risk flags, and Recommendation Engine
-      placements — see the project README for the full roadmap.
+      <strong>Coming in a later phase:</strong> Recommendation Engine placements — where new facilities
+      should go to close the gaps flagged above. See the project README for the full roadmap.
     </div>
   `;
-  legend.innerHTML = buildScoreLegendHTML("Score colour key");
+  // Two keys, because the page now carries two ramps with opposite polarity:
+  // the orange score ramp (higher = better) on everything above, and the
+  // purple risk ramp (higher = worse) on the Foresight badge. One key saying
+  // "higher = better served" would be actively misleading next to the other.
+  legend.innerHTML =
+    buildScoreLegendHTML("Score colour key") +
+    (foresight ? buildRiskLegendHTML("Infrastructure risk") : "");
   legend.hidden = false;
 }
 
@@ -220,15 +319,27 @@ async function fetchLivabilityOrNull(wardNo) {
   return await res.json();
 }
 
+// Every ward has a Foresight row (the model needs only boundaries +
+// accessibility, both of which cover all 198), so a 404 here is not expected
+// the way it is for governance/livability — but it's still tolerated rather
+// than failing the whole page, since the rest of the profile is unaffected.
+async function fetchForesightOrNull(wardNo) {
+  const res = await fetchWithTimeout(`${API_BASE}/api/foresight/${wardNo}`);
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error(`/api/foresight/${wardNo} returned ${res.status}`);
+  return await res.json();
+}
+
 async function loadWard(wardNo) {
   try {
-    const [wardFeature, accessibility, governance, livability] = await Promise.all([
+    const [wardFeature, accessibility, governance, livability, foresight] = await Promise.all([
       fetchJSON(`${API_BASE}/api/wards/${wardNo}`),
       fetchJSON(`${API_BASE}/api/accessibility/${wardNo}`),
       fetchGovernanceOrNull(wardNo),
       fetchLivabilityOrNull(wardNo),
+      fetchForesightOrNull(wardNo),
     ]);
-    render(wardFeature, accessibility, governance, livability);
+    render(wardFeature, accessibility, governance, livability, foresight);
   } catch (err) {
     console.error("Failed to load ward profile:", err);
     const reason = err.name === "AbortError"

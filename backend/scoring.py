@@ -14,6 +14,8 @@ from backend.data import (
     load_accessibility,
     load_anomalies,
     load_departments,
+    load_foresight,
+    load_foresight_thresholds,
     load_governance,
     load_livability,
 )
@@ -219,3 +221,150 @@ def all_anomalies() -> list[dict]:
         }
         for r in load_anomalies()
     ]
+
+
+# What each Foresight flag actually means, in one line each. Canonical copy:
+# the AI Assistant sends these to the model alongside a ward's flag list,
+# because a bare slug like "slips_behind" is not self-explanatory and the model
+# would otherwise have to guess at it.
+#
+# frontend/js/foresight.js holds the *reader-facing* version of the same
+# copy — necessarily longer, since it interpolates the ward's own numbers and
+# the citywide cutoff into each sentence, so it can't simply reuse these
+# strings. Keep the two in step: both are downstream of the thresholds in
+# scripts/compute_foresight.py, which is where the definitions actually live.
+FORESIGHT_FLAG_DEFINITIONS = {
+    "rapid_growth": (
+        "Growth pressure is in the top fifth of wards citywide — a sparse, "
+        "outlying ward with a lot of room left to build in."
+    ),
+    "steep_erosion": (
+        "Loses one of the largest amounts of Accessibility Score to population "
+        "growth alone (top fifth citywide). Nothing gets worse; the same "
+        "facilities simply serve more people."
+    ),
+    "projected_shortfall": (
+        "Ends up in the worst-served fifth of wards on projected Accessibility "
+        "Score once the growth lands."
+    ),
+    "slips_behind": (
+        "Above the citywide median for accessibility today, below the projected "
+        "median after growth. The signature Foresight case: a ward that looks "
+        "adequately served on today's map and will not be. Only 16 wards do this."
+    ),
+    "schools_shortfall": "Projected school access lands in the worst-served fifth of wards.",
+    "hospitals_shortfall": "Projected hospital access lands in the worst-served fifth of wards.",
+    "parks_shortfall": "Projected park access lands in the worst-served fifth of wards.",
+    "transport_shortfall": "Projected transport access lands in the worst-served fifth of wards.",
+}
+
+# One-paragraph account of how the risk number is built, so the model can
+# explain the score rather than only quote it.
+FORESIGHT_METHOD_NOTE = (
+    "Infrastructure Risk = 60% projected service shortfall (100 minus the projected "
+    "Accessibility Score) + 40% service erosion (Accessibility Score points lost to "
+    "growth, scaled against the 95th percentile). The projection takes each ward's "
+    "2011 census population, grows it by 0-120% according to its Growth Pressure "
+    "(density headroom 70% + distance from the city centre 30%), holds today's "
+    "facilities fixed, and recomputes the Accessibility Score against the same 0-100 "
+    "caps used for the published score. Growth Pressure is a structural proxy, not a "
+    "demographic forecast: no ward-level population projection exists for Bengaluru. "
+    "Foresight reads facility and census data only — the Governance Score is "
+    "deliberately not an input, because grievance data is far more recent and "
+    "volatile than the data being projected."
+)
+
+
+def foresight_reference() -> dict:
+    """Glossary + method note + scenario constants for the Foresight module.
+
+    Sent to the assistant whenever any Foresight data is in its context, so the
+    model can explain a flag and describe the scenario instead of inferring
+    both from field names.
+    """
+    return {
+        "how_infrastructure_risk_is_built": FORESIGHT_METHOD_NOTE,
+        "flag_definitions": FORESIGHT_FLAG_DEFINITIONS,
+        "scenario": load_foresight_thresholds()["scenario"],
+    }
+
+
+def all_ward_foresight_scores() -> list[dict]:
+    """Compact per-ward scores for the map's Foresight colouring layer.
+
+    Unlike every other score served here, `infrastructure_risk` and its two
+    components are HIGHER-IS-WORSE — the frontend colours them off their own
+    ramp for that reason (frontend/js/colors.js).
+    """
+    return [
+        {
+            "ward_no": int(r["ward_no"]),
+            "ward_name": r["ward_name"],
+            "infrastructure_risk": float(r["infrastructure_risk"]),
+            "risk_band": r["risk_band"],
+            "growth_pressure": float(r["growth_pressure"]),
+            "service_erosion_score": float(r["service_erosion_score"]),
+            "projected_shortfall_score": float(r["projected_shortfall_score"]),
+            # Raw Accessibility points lost, alongside the P95-scaled score.
+            # The scaled version clips at 100, so a dozen wards tie there and
+            # it can't rank them against each other; the raw figure can.
+            "service_erosion": float(r["service_erosion"]),
+            "projected_accessibility_score": float(r["projected_accessibility_score"]),
+        }
+        for r in load_foresight()
+    ]
+
+
+def ward_foresight_score(ward_no: int) -> dict | None:
+    """Full Foresight breakdown for one ward, or None if not found.
+
+    Carries the whole chain behind the risk number — today's population and
+    accessibility, the projected population and what the score falls to, and
+    the per-category before/after — so the ward page can show the working
+    rather than just the headline (README § "Show the evidence, not just the
+    score"). `flags` names which checks this ward tripped; the plain-language
+    explanation of each lives in frontend/js/foresight.js, alongside the other
+    per-flag copy on the site.
+    """
+    row = next((r for r in load_foresight() if int(r["ward_no"]) == ward_no), None)
+    if row is None:
+        return None
+    thresholds = load_foresight_thresholds()
+    return {
+        "ward_no": int(row["ward_no"]),
+        "ward_name": row["ward_name"],
+        "infrastructure_risk": float(row["infrastructure_risk"]),
+        "risk_band": row["risk_band"],
+        "flags": [f for f in row["flags"].split(";") if f],
+        "growth": {
+            "growth_pressure": float(row["growth_pressure"]),
+            "density_headroom_score": float(row["density_headroom_score"]),
+            "peripherality_score": float(row["peripherality_score"]),
+            "population_density": float(row["population_density"]),
+            "area_sq_km": float(row["area_sq_km"]),
+            "centre_distance_km": float(row["centre_distance_km"]),
+            "population": int(row["population"]),
+            "projected_population": int(row["projected_population"]),
+            "projected_growth_pct": float(row["projected_growth_pct"]),
+        },
+        "service": {
+            "accessibility_score": float(row["accessibility_score"]),
+            "projected_accessibility_score": float(row["projected_accessibility_score"]),
+            "service_erosion": float(row["service_erosion"]),
+            "service_erosion_score": float(row["service_erosion_score"]),
+            "projected_shortfall_score": float(row["projected_shortfall_score"]),
+        },
+        "categories": [
+            {
+                "category": cat,
+                "label": CATEGORY_LABELS[cat],
+                "score": float(row[f"{cat}_score"]),
+                "projected_score": float(row[f"projected_{cat}_score"]),
+                "erosion": round(float(row[f"{cat}_score"]) - float(row[f"projected_{cat}_score"]), 2),
+            }
+            for cat in ("schools", "hospitals", "parks", "transport")
+        ],
+        # Citywide cutoffs this ward's flags were judged against, so the
+        # frontend can say what "rapid" or "slips behind" means in numbers.
+        "citywide": thresholds,
+    }

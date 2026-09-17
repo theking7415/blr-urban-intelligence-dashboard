@@ -181,6 +181,153 @@
   line-height: 1.5;
 }
 
+/* --- Foresight (Phase 5) ------------------------------------------------
+   The one section on the page whose headline number is higher-is-worse, so it
+   is visually set apart: a left accent rule in the risk ramp's hue, matching
+   the purple choropleth on the map's Foresight layer. */
+.score-hero--risk {
+  align-items: flex-start;
+  border-left: 3px solid #756bb1;
+  margin-bottom: 1rem;
+}
+
+/* The risk explanation is a full paragraph, not the one-line note the other
+   heroes carry, so it gets the room to be read as prose. */
+.score-hero__note--wide {
+  max-width: 62ch;
+  line-height: 1.55;
+}
+
+.risk-band {
+  display: inline-block;
+  margin-left: 0.5rem;
+  padding: 0.1rem 0.5rem;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  vertical-align: 0.1em;
+  border: 1px solid #9e9ac8;
+  color: #54278f;
+  background: #f2f0f7;
+}
+
+/* The band pill's fixed purple pair fails on a dark ground, so invert it
+   rather than letting it stay a light chip on a dark card. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .risk-band {
+    background: #2a2340;
+    color: #cbc9e2;
+    border-color: #756bb1;
+  }
+}
+
+:root[data-theme="dark"] .risk-band {
+  background: #2a2340;
+  color: #cbc9e2;
+  border-color: #756bb1;
+}
+
+.foresight-caveat {
+  font-size: 0.8rem;
+  color: var(--chrome-muted);
+  line-height: 1.55;
+  margin: 0 0 2rem;
+  padding-left: 0.9rem;
+  border-left: 2px solid var(--ward-stroke);
+  max-width: 72ch;
+}
+
+/* Lighter than .section-heading — these sit *inside* the Foresight block, so
+   they label without re-dividing the page. */
+.subsection-heading {
+  font-size: 0.78rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--chrome-muted);
+  margin: 0 0 0.75rem;
+}
+
+/* Projection bar: today's score as the pale full-length fill, the projected
+   score solid on top of it. The visible remainder is what growth costs. */
+.projection-card__bar-track {
+  position: relative;
+}
+
+.projection-card__bar-now,
+.projection-card__bar-projected {
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 100%;
+  border-radius: 4px;
+}
+
+.projection-card__bar-now {
+  opacity: 0.3;
+}
+
+.projection-card__now {
+  color: var(--chrome-muted);
+  font-weight: 600;
+}
+
+.projection-card__arrow {
+  color: var(--chrome-muted);
+  font-weight: 400;
+  margin: 0 0.3rem;
+}
+
+/* Flags + their "what this means" explanations */
+.foresight-flags {
+  list-style: none;
+  margin: 0 0 2rem;
+  padding: 0;
+  display: grid;
+  gap: 0.75rem;
+}
+
+.foresight-flag {
+  border: 1px solid var(--ward-stroke);
+  border-left: 3px solid #9e9ac8;
+  border-radius: 8px;
+  padding: 0.9rem 1.1rem;
+  background: var(--panel-bg);
+}
+
+.foresight-flag__label {
+  display: inline-block;
+  font-weight: 600;
+  font-size: 0.9rem;
+  margin-bottom: 0.35rem;
+}
+
+.foresight-flag__detail {
+  margin: 0;
+  font-size: 0.83rem;
+  line-height: 1.6;
+  color: var(--chrome-muted);
+}
+
+/* "What this means:" lead-in inside each explanation */
+.foresight-flag__detail em {
+  font-style: normal;
+  font-weight: 600;
+  color: var(--chrome);
+}
+
+.foresight-flags__none {
+  border: 1px dashed var(--ward-stroke);
+  border-radius: 8px;
+  padding: 0.9rem 1.1rem;
+  margin: 0 0 2rem;
+  font-size: 0.83rem;
+  line-height: 1.6;
+  color: var(--chrome-muted);
+}
+
 /* Roadmap note for modules not yet built */
 .modules-note {
   border: 1px dashed var(--ward-stroke);

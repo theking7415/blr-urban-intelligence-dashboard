@@ -69,19 +69,23 @@
   border-color: var(--accent);
 }
 
-.assistant-msg__wards {
-  margin-top: 0.35rem;
-  font-size: 0.8rem;
-  color: var(--chrome-muted);
+/* Markdown lists inside an answer bubble (see renderMarkdown in
+   assistant-shared.js) - the UA default indent is far too deep for a
+   narrow chat bubble, especially the floating widget's. */
+.assistant-msg__list {
+  margin: 0.4rem 0;
+  padding-left: 1.15rem;
 }
 
-.assistant-msg__wards a {
-  color: var(--accent);
-  text-decoration: none;
+.assistant-msg__list li {
+  margin: 0.15rem 0;
 }
 
-.assistant-msg__wards a:hover {
-  text-decoration: underline;
+.assistant-msg__bubble code {
+  font-size: 0.88em;
+  padding: 0.05rem 0.25rem;
+  border-radius: 4px;
+  background: rgba(127, 127, 127, 0.16);
 }
 
 .assistant-msg__retry {

@@ -104,6 +104,12 @@
 }
 
 .ward-card {
+  /* Width reserved down the right side of the card for the absolutely
+     positioned badge column. Shared by every element that sits alongside it
+     (the ward name and the Foresight flag pills) so the two can't drift apart
+     — adding the third "Risk" badge made that column taller, and the pills,
+     which reserved nothing, ran straight underneath it. */
+  --badge-gutter: 160px;
   position: relative;
   padding: 1.1rem 1.2rem;
   background: var(--panel-bg);
@@ -192,7 +198,7 @@
 .ward-card__name {
   margin: 0 0 0.2rem;
   font-size: 1.15rem;
-  padding-right: 160px;
+  padding-right: var(--badge-gutter);
 }
 
 .ward-card__meta {
@@ -216,6 +222,47 @@
 .ward-card__stats dd {
   margin: 0;
   font-weight: 600;
+}
+
+/* Foresight flag pills on the ward card — names only; the explanation of each
+   lives on the ward profile this card links to. */
+.ward-card__flags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  margin: 0 0 1rem;
+  padding-right: var(--badge-gutter);
+}
+
+.ward-card__flag {
+  display: inline-block;
+  padding: 0.12rem 0.45rem;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 600;
+  border: 1px solid #9e9ac8;
+  color: #54278f;
+  background: #f2f0f7;
+}
+
+.ward-card__flags--none {
+  font-size: 0.72rem;
+  color: var(--chrome-muted);
+  font-style: italic;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .ward-card__flag {
+    background: #2a2340;
+    color: #cbc9e2;
+    border-color: #756bb1;
+  }
+}
+
+:root[data-theme="dark"] .ward-card__flag {
+  background: #2a2340;
+  color: #cbc9e2;
+  border-color: #756bb1;
 }
 
 .ward-card__link {
@@ -268,6 +315,34 @@
   padding-top: 1rem;
   margin-top: 0.3rem;
   border-top: 1px solid var(--ward-stroke);
+}
+
+/* Foresight's heading carries its polarity inline: it is the only section here
+   where a longer bar is worse, and the reader meets it after three sections
+   that all run the other way. Purple rule ties it to the risk ramp. */
+.cmp-section-heading--risk {
+  border-top-color: #9e9ac8;
+  color: #54278f;
+}
+
+.cmp-section-heading__polarity {
+  float: right;
+  font-weight: 500;
+  text-transform: none;
+  letter-spacing: 0;
+  color: var(--chrome-muted);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .cmp-section-heading--risk {
+    color: #cbc9e2;
+    border-top-color: #756bb1;
+  }
+}
+
+:root[data-theme="dark"] .cmp-section-heading--risk {
+  color: #cbc9e2;
+  border-top-color: #756bb1;
 }
 
 .cmp-governance-note {
@@ -377,6 +452,24 @@
 @media (max-width: 480px) {
   .compare-page {
     padding: calc(var(--topbar-height) + 1.25rem) 1rem 2rem;
+  }
+
+  /* Below 480px the absolutely-positioned badge column stops working: the card
+     is too narrow to reserve a 160px gutter beside it, so the column runs down
+     past the stats and the Reservation value collided with it. (That predates
+     the Foresight badge — two badges already overlapped here — but a third
+     made the column taller still.) Put the badges back in normal flow as a row
+     above the ward name, and drop the gutter the other elements reserve. */
+  .ward-card {
+    --badge-gutter: 0px;
+  }
+
+  .ward-card__badges {
+    position: static;
+    flex-direction: row;
+    align-items: center;
+    gap: 1.1rem;
+    margin-bottom: 1rem;
   }
 
   .ward-pickers {

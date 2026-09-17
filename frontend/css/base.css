@@ -235,6 +235,21 @@ html, body {
   margin-bottom: 0.35rem;
 }
 
+/* A legend box can hold more than one key (ward + compare show the score ramp
+   and the Foresight risk ramp together). Rule off each key after the first so
+   the two don't read as one list. */
+.score-legend__key + .score-legend__key {
+  margin-top: 0.6rem;
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--ward-stroke);
+}
+
+/* Numeric range beside a risk band name — de-emphasised, the name leads. */
+.score-legend__range {
+  color: var(--chrome-muted);
+  font-size: 0.72rem;
+}
+
 .score-legend__row {
   display: flex;
   align-items: center;
@@ -277,5 +292,26 @@ html, body {
     right: 0.75rem;
     bottom: 0.75rem;
     font-size: 0.75rem;
+    max-width: calc(100vw - 1.5rem);
+  }
+
+  /* Two stacked keys are ~290px tall — on a 400px-wide screen the fixed legend
+     then blankets the page. Side by side halves that, and the divider moves
+     from the top edge to the left. */
+  .score-legend--floating {
+    display: flex;
+    gap: 0.6rem;
+  }
+
+  .score-legend__key {
+    min-width: 0;
+  }
+
+  .score-legend--floating .score-legend__key + .score-legend__key {
+    margin-top: 0;
+    padding-top: 0;
+    border-top: none;
+    padding-left: 0.6rem;
+    border-left: 1px solid var(--ward-stroke);
   }
 }

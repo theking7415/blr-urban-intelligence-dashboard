@@ -22,6 +22,11 @@ const wardHoverStyle = {
 // Selectable score layers. `null` field = the plain base view.
 // Livability opens by default (README § Livability Score — "the map's default
 // view"); Foundation is still reachable as a plain, un-scored option.
+//
+// `ramp: "risk"` marks the Foresight layers, the only ones where a HIGH value
+// is BAD. They colour off the separate purple ramp in colors.js rather than
+// the orange score ramp, so "dark" never means "good" on one layer and "bad"
+// on the next.
 const METRICS = [
   { key: "livability", label: "Livability (overall)", field: "livability_score", group: "Livability" },
   { key: "base", label: "Foundation (no score)", field: null },
@@ -33,7 +38,17 @@ const METRICS = [
   { key: "governance", label: "Governance (overall)", field: "governance_score", group: "Governance" },
   { key: "volume", label: "Complaint volume", field: "volume_score" },
   { key: "trend", label: "Trend", field: "trend_score" },
+  { key: "foresight", label: "Infrastructure risk", field: "infrastructure_risk", group: "Foresight", ramp: "risk" },
+  { key: "growth", label: "Growth pressure", field: "growth_pressure", ramp: "risk" },
+  { key: "erosion", label: "Service erosion", field: "service_erosion_score", ramp: "risk" },
 ];
+
+// Colour + legend for a metric, picked off its ramp. Keeps every ramp-aware
+// branch in one place instead of scattering `metric.ramp === "risk"` checks
+// through styleForWard, updateLegend and the ward panel.
+function colorForMetric(metric, value) {
+  return metric.ramp === "risk" ? colorForRiskScore(value) : colorForAccessibilityScore(value);
+}
 
 let currentMetric = METRICS[0]; // Livability by default
 let scoresByWard = {}; // ward_no -> merged { accessibility_score, ..., governance_score, ... }
@@ -51,7 +66,7 @@ function styleForWard(feature) {
   return {
     color: "#ffffff",
     weight: 1,
-    fillColor: colorForAccessibilityScore(value),
+    fillColor: colorForMetric(currentMetric, value),
     fillOpacity: 0.85,
   };
 }
@@ -86,6 +101,16 @@ function showWardPanel(props) {
       <dt class="ward-panel__sub">· Resolution rate</dt><dd>${scores.resolution_score.toFixed(0)}</dd>
       <dt class="ward-panel__sub">· Complaint volume</dt><dd>${scores.volume_score.toFixed(0)}</dd>
       <dt class="ward-panel__sub">· Trend</dt><dd>${scores.trend_score.toFixed(0)}</dd>
+    `;
+  }
+  if (scores && scores.infrastructure_risk != null) {
+    // Higher is worse here, unlike every block above it, so the band name is
+    // shown next to the number rather than leaving the reader to guess which
+    // direction is good.
+    scoreBlock += `
+      <dt>Infrastructure risk</dt><dd>${scores.infrastructure_risk.toFixed(1)} / 100 · ${scores.risk_band}</dd>
+      <dt class="ward-panel__sub">· Growth pressure</dt><dd>${scores.growth_pressure.toFixed(0)}</dd>
+      <dt class="ward-panel__sub">· Service erosion</dt><dd>${scores.service_erosion_score.toFixed(0)}</dd>
     `;
   }
   panelContent.innerHTML = `
@@ -163,7 +188,10 @@ function updateLegend() {
     return;
   }
   div.style.display = "block";
-  div.innerHTML = buildScoreLegendHTML(currentMetric.label);
+  div.innerHTML =
+    currentMetric.ramp === "risk"
+      ? buildRiskLegendHTML(currentMetric.label)
+      : buildScoreLegendHTML(currentMetric.label);
 }
 
 // --- Status overlay (loading / error) so the map is never a silent blank ---
@@ -207,13 +235,14 @@ async function loadMapData() {
   for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
     showStatus(attempt === 1 ? "Loading ward data…" : `Loading ward data… (attempt ${attempt}/${MAX_ATTEMPTS})`);
     try {
-      const [geojson, accessibility, governance, livability] = await Promise.all([
+      const [geojson, accessibility, governance, livability, foresight] = await Promise.all([
         fetchJSON(`${API_BASE}/api/wards`),
         fetchJSON(`${API_BASE}/api/accessibility`),
         fetchJSON(`${API_BASE}/api/governance`),
         fetchJSON(`${API_BASE}/api/livability`),
+        fetchJSON(`${API_BASE}/api/foresight`),
       ]);
-      // Merge accessibility + governance + livability rows per ward so
+      // Merge accessibility + governance + livability + foresight rows per ward so
       // styleForWard/showWardPanel can read any metric's field off one
       // lookup. Not every ward has a governance/livability row (see
       // backend/data.py load_governance()), so this can produce ward entries
@@ -222,6 +251,7 @@ async function loadMapData() {
       for (const s of accessibility) scoresByWard[s.ward_no] = { ...scoresByWard[s.ward_no], ...s };
       for (const s of governance) scoresByWard[s.ward_no] = { ...scoresByWard[s.ward_no], ...s };
       for (const s of livability) scoresByWard[s.ward_no] = { ...scoresByWard[s.ward_no], ...s };
+      for (const s of foresight) scoresByWard[s.ward_no] = { ...scoresByWard[s.ward_no], ...s };
       if (wardLayer) {
         wardLayer.remove();
       } else {

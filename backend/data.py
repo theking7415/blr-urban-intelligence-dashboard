@@ -28,6 +28,8 @@ GOVERNANCE_PATH = ROOT / "data/processed/governance_scores.csv"
 LIVABILITY_PATH = ROOT / "data/processed/livability_scores.csv"
 DEPARTMENTS_PATH = ROOT / "data/processed/department_scores.csv"
 ANOMALIES_PATH = ROOT / "data/processed/anomalies.csv"
+FORESIGHT_PATH = ROOT / "data/processed/foresight_risk.csv"
+FORESIGHT_THRESHOLDS_PATH = ROOT / "data/processed/foresight_thresholds.json"
 
 AMENITY_CATEGORIES = ["schools", "hospitals", "parks", "bus_stops", "metro_stations"]
 
@@ -120,6 +122,36 @@ def load_anomalies() -> tuple[dict, ...]:
     that script's docstring for the z-score methodology and thresholds.
     """
     return _load_typed_csv(ANOMALIES_PATH, int_cols={"ward_no"}, string_cols={"ward_name", "flags"})
+
+
+@lru_cache
+def load_foresight() -> tuple[dict, ...]:
+    """Per-ward Infrastructure Risk Scores from scripts/compute_foresight.py.
+
+    All 198 wards have a row — the model needs only the boundary file and the
+    accessibility CSV, both of which cover every ward (unlike Governance and
+    Livability, which cover 195).
+
+    Note `infrastructure_risk` is the platform's only HIGHER-IS-WORSE score.
+    """
+    return _load_typed_csv(
+        FORESIGHT_PATH,
+        int_cols={"ward_no", "population", "projected_population"},
+        string_cols={"ward_name", "risk_band", "flags"},
+    )
+
+
+@lru_cache
+def load_foresight_thresholds() -> dict:
+    """Citywide cutoffs the Foresight flags are defined against, plus the
+    scenario constants, as published by scripts/compute_foresight.py.
+
+    Served alongside a ward's own numbers so the frontend's per-flag
+    explanations can quote the citywide comparison ("above the median today,
+    below the projected median after") without re-deriving or hardcoding it.
+    """
+    with open(FORESIGHT_THRESHOLDS_PATH) as f:
+        return json.load(f)
 
 
 @lru_cache

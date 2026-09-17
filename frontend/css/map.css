@@ -216,7 +216,12 @@
   margin-top: 0.1rem;
 }
 
-.layer-toggle__option:hover {
+/* :not(--active) matters: a bare :hover (0,2,0) outspecifies
+   .layer-toggle__option--active (0,1,0), so hovering the selected layer used
+   to repaint its background to --bg while keeping the active rule's white
+   text — white on near-white, i.e. the current layer's name vanished under
+   the cursor. */
+.layer-toggle__option:hover:not(.layer-toggle__option--active) {
   background: var(--bg);
 }
 
