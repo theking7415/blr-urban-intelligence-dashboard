@@ -49,6 +49,13 @@
   font-size: 0.92rem;
 }
 
+/* A recommendation table or budget form doesn't fit the normal 80%-width
+   prose bubble — see AssistantShared.renderExtras()'s `wide` flag. */
+.assistant-msg--wide .assistant-msg__bubble {
+  max-width: 100%;
+  width: 100%;
+}
+
 .assistant-msg--question .assistant-msg__bubble {
   background: var(--accent);
   color: #fff;
@@ -97,6 +104,114 @@
   font: inherit;
   font-weight: 600;
   padding: 0.3rem 0.75rem;
+  border-radius: 5px;
+  cursor: pointer;
+}
+
+/* Recommendation Engine results rendered inline in a chat bubble — see
+   AssistantShared.renderRecommendation(). No map here (unlike map.html's
+   "Plan new facilities" control), just icons + a table per facility type. */
+.assistant-rec {
+  margin-top: 0.6rem;
+}
+
+.assistant-rec__group {
+  margin-top: 0.75rem;
+}
+
+.assistant-rec__group:first-child {
+  margin-top: 0;
+}
+
+.assistant-rec__group-heading {
+  display: flex;
+  align-items: baseline;
+  gap: 0.4rem;
+  font-weight: 600;
+  margin-bottom: 0.35rem;
+}
+
+.assistant-rec__icons {
+  font-size: 1rem;
+  letter-spacing: 0.05em;
+}
+
+.assistant-rec__icon-count {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--chrome-muted);
+}
+
+.assistant-rec__table-wrap {
+  overflow-x: auto;
+}
+
+.assistant-rec__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.78rem;
+}
+
+.assistant-rec__table th,
+.assistant-rec__table td {
+  text-align: left;
+  padding: 0.25rem 0.4rem;
+  border-bottom: 1px solid var(--ward-stroke);
+  white-space: nowrap;
+}
+
+.assistant-rec__table th {
+  color: var(--chrome-muted);
+  font-weight: 600;
+}
+
+.assistant-rec__note {
+  margin: 0.3rem 0 0;
+  font-size: 0.78rem;
+  color: var(--chrome-muted);
+}
+
+/* Inline quick-form shown when a placement question named no explicit
+   budget — see AssistantShared.renderBudgetForm(). Mirrors recommend.css's
+   .recommend-field styling for visual consistency with the map's control. */
+.assistant-budget-form {
+  margin-top: 0.6rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.assistant-budget-form__field {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-size: 0.85rem;
+}
+
+.assistant-budget-form__field--highlight {
+  font-weight: 600;
+}
+
+.assistant-budget-form__input {
+  width: 3.5rem;
+  text-align: right;
+  font: inherit;
+  padding: 0.2rem 0.35rem;
+  border: 1px solid var(--ward-stroke);
+  border-radius: 4px;
+  background: var(--bg);
+  color: var(--chrome);
+}
+
+.assistant-budget-form__submit {
+  margin-top: 0.25rem;
+  border: none;
+  background: var(--accent);
+  color: #fff;
+  font: inherit;
+  font-weight: 600;
+  padding: 0.4rem 0.6rem;
   border-radius: 5px;
   cursor: pointer;
 }

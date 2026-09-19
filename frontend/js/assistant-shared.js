@@ -15,6 +15,151 @@ const AssistantShared = (() => {
   const STORAGE_KEY = "assistant_transcript";
   const MAX_STORED = 50; // bounds storage growth; oldest exchanges drop off
 
+  // Mirrors backend/assistant.py's _FACILITY_LABELS / recommender.py's
+  // FACILITY_TYPES. Duplicated here rather than shared with recommend.js
+  // because that script only loads on map.html, while the assistant (full
+  // page + bubble) loads on every page.
+  const RECOMMENDATION_FACILITIES = [
+    { key: "schools", label: "Schools", icon: "🏫" },
+    { key: "hospitals", label: "Hospitals", icon: "➕" },
+    { key: "parks", label: "Parks", icon: "🌳" },
+    { key: "bus_stops", label: "Bus stops", icon: "🚌" },
+    { key: "metro_stations", label: "Metro stations", icon: "🚇" },
+  ];
+
+  function recommendationFacility(key) {
+    return RECOMMENDATION_FACILITIES.find((f) => f.key === key);
+  }
+
+  function formatMetres(m) {
+    if (m == null) return "n/a";
+    return m >= 1000 ? `${(m / 1000).toFixed(2)} km` : `${Math.round(m)} m`;
+  }
+
+  // Icon-per-unit is the point (see CLAUDE.md — "3x hospitals" should read
+  // as three plus-signs), but a budget of e.g. 40 would flood a 340px chat
+  // bubble, so it collapses to a "icon x N" count past 10.
+  function iconRow(icon, n) {
+    if (n <= 10) return icon.repeat(n);
+    return `${icon} <span class="assistant-rec__icon-count">× ${n}</span>`;
+  }
+
+  // Renders one facility type's placements as an icon row + a table of the
+  // wards it picked — no map, per Aarav's call (a chat bubble has no map to
+  // render into anyway, and a table is enough to answer "which wards").
+  function renderRecommendationGroup(result) {
+    const facility = recommendationFacility(result.facility_type);
+    if (!facility) return "";
+    const rows = result.placements
+      .map((p) => {
+        const scoreKey = `${result.facility_type}_score`;
+        const score = p[scoreKey];
+        return `
+          <tr>
+            <td>${p.rank}</td>
+            <td>${escapeHTML(p.ward_name || `Ward ${p.ward_no}`)}</td>
+            <td>${score != null ? score.toFixed(1) : "n/a"}</td>
+            <td>${formatMetres(p.distance_before_m)}</td>
+          </tr>
+        `;
+      })
+      .join("");
+
+    const note =
+      result.placed < result.requested
+        ? `<p class="assistant-rec__note">Only ${result.placed} of ${result.requested} requested — that's every currently-underserved ward for this category.</p>`
+        : "";
+
+    const table = result.placements.length
+      ? `
+        <div class="assistant-rec__table-wrap">
+          <table class="assistant-rec__table">
+            <thead><tr><th>#</th><th>Ward</th><th>Score</th><th>Nearest today</th></tr></thead>
+            <tbody>${rows}</tbody>
+          </table>
+        </div>
+      `
+      : `<p class="assistant-rec__note">No underserved wards left to place a ${facility.label.toLowerCase().replace(/s$/, "")} into.</p>`;
+
+    return `
+      <div class="assistant-rec__group">
+        <div class="assistant-rec__group-heading">
+          <span class="assistant-rec__icons">${iconRow(facility.icon, result.requested)}</span>
+          ${facility.label}
+        </div>
+        ${table}
+        ${note}
+      </div>
+    `;
+  }
+
+  function renderRecommendation(recommendation) {
+    if (!recommendation || !recommendation.results) return "";
+    const groups = recommendation.results.map(renderRecommendationGroup).join("");
+    return `<div class="assistant-rec">${groups}</div>`;
+  }
+
+  // The inline quick-form shown when a recommendation-shaped question named
+  // no explicit budget. Submitting it doesn't call /api/recommend directly —
+  // it re-asks the assistant with a synthetic question describing the
+  // budget, so the same parse_recommendation_budget()/recommend() path in
+  // backend/assistant.py runs either way and there's exactly one place that
+  // turns a budget into placements.
+  function renderBudgetForm(facilityTypes) {
+    const highlight = new Set(facilityTypes || []);
+    const fields = RECOMMENDATION_FACILITIES.map(
+      (f) => `
+        <label class="assistant-budget-form__field${highlight.has(f.key) ? " assistant-budget-form__field--highlight" : ""}">
+          <span>${f.icon} ${f.label}</span>
+          <input type="number" min="0" max="50" value="0" inputmode="numeric" class="assistant-budget-form__input" data-facility="${f.key}">
+        </label>
+      `
+    ).join("");
+    return `
+      <div class="assistant-budget-form">
+        ${fields}
+        <button type="button" class="assistant-budget-form__submit">Get recommendations</button>
+      </div>
+    `;
+  }
+
+  function describeBudgetAsQuestion(budget) {
+    const parts = Object.entries(budget).map(
+      ([key, n]) => `${n} ${recommendationFacility(key).label.toLowerCase()}`
+    );
+    return `Recommend placements for ${parts.join(", ")}.`;
+  }
+
+  // Delegated so one listener per log covers every budget form ever rendered
+  // into it (history replay, a fresh answer, a retry) without re-binding.
+  function ensureBudgetFormDelegation(log) {
+    if (log.dataset.budgetDelegated) return;
+    log.dataset.budgetDelegated = "1";
+    log.addEventListener("click", (e) => {
+      const btn = e.target.closest(".assistant-budget-form__submit");
+      if (!btn) return;
+      const form = btn.closest(".assistant-budget-form");
+      const budget = {};
+      form.querySelectorAll(".assistant-budget-form__input").forEach((input) => {
+        const n = parseInt(input.value, 10) || 0;
+        if (n > 0) budget[input.dataset.facility] = n;
+      });
+      if (Object.keys(budget).length === 0) return;
+      form.remove();
+      ask(log, describeBudgetAsQuestion(budget));
+    });
+  }
+
+  // Extra HTML appended after the Markdown answer text, for the two
+  // recommendation-flow response shapes (see backend/assistant.py ask()).
+  // Also reports whether the message needs the "wide" bubble treatment,
+  // since a results table doesn't fit the normal 80%-width chat bubble.
+  function renderExtras(data) {
+    if (data.recommendation) return { html: renderRecommendation(data.recommendation), wide: true };
+    if (data.needs_budget) return { html: renderBudgetForm(data.facility_types), wide: true };
+    return { html: "", wide: false };
+  }
+
   // sessionStorage persists across a reload just like localStorage does —
   // "new tab" is the only thing that naturally clears it. Getting "reload
   // clears it, navigating between pages doesn't" (Aarav's call, 2026-08-09)
@@ -66,6 +211,9 @@ const AssistantShared = (() => {
       entry.status = "done";
       entry.answer = data.answer;
       entry.wards = data.wards || [];
+      entry.recommendation = data.recommendation || null;
+      entry.needsBudget = !!data.needs_budget;
+      entry.facilityTypes = data.facility_types || [];
     }
     saveTranscript(transcript);
   }
@@ -195,7 +343,10 @@ const AssistantShared = (() => {
 
   function resolveAnswer(log, el, data) {
     el.classList.remove("assistant-msg--pending");
-    el.innerHTML = `<div class="assistant-msg__bubble">${renderMarkdown(data.answer)}</div>`;
+    const extras = renderExtras(data);
+    if (extras.wide) el.classList.add("assistant-msg--wide");
+    el.innerHTML = `<div class="assistant-msg__bubble">${renderMarkdown(data.answer)}${extras.html}</div>`;
+    ensureBudgetFormDelegation(log);
     log.scrollTop = log.scrollHeight;
   }
 
@@ -233,7 +384,13 @@ const AssistantShared = (() => {
       if (entry.status === "done") {
         const answerEl = document.createElement("div");
         answerEl.className = "assistant-msg assistant-msg--answer";
-        answerEl.innerHTML = `<div class="assistant-msg__bubble">${renderMarkdown(entry.answer)}</div>`;
+        const extras = renderExtras({
+          recommendation: entry.recommendation,
+          needs_budget: entry.needsBudget,
+          facility_types: entry.facilityTypes,
+        });
+        if (extras.wide) answerEl.classList.add("assistant-msg--wide");
+        answerEl.innerHTML = `<div class="assistant-msg__bubble">${renderMarkdown(entry.answer)}${extras.html}</div>`;
         log.appendChild(answerEl);
       } else {
         const el = document.createElement("div");
@@ -248,6 +405,7 @@ const AssistantShared = (() => {
         log.appendChild(el);
       }
     }
+    ensureBudgetFormDelegation(log);
     log.scrollTop = log.scrollHeight;
     return transcript.length;
   }

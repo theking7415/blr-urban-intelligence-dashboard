@@ -171,6 +171,14 @@
   padding: 0.6rem 0.55rem;
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12);
   font-size: 0.85rem;
+  /* Leaflet anchors this to the top-left corner and it only grows downward
+     as metric groups are added (now 4: Livability/Accessibility/Governance/
+     Foresight). On short viewports the uncapped box runs down far enough to
+     sit under the assistant bubble (fixed bottom-left, higher z-index — see
+     assistant-widget.css), which then visually covers its lowest option(s).
+     Cap it to leave room for the bubble and scroll internally instead. */
+  max-height: calc(100vh - var(--topbar-height) - 6.5rem);
+  overflow-y: auto;
 }
 
 /* Control heading ("Map layer") — names the whole control, so it sits apart
