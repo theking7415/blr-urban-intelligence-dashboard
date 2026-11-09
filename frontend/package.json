@@ -1,0 +1,8 @@
+{
+  "name": "blr-urban-intelligence-frontend",
+  "private": true,
+  "description": "Static frontend. No build step and no dependencies: `npm run dev` just serves this folder on :8080. The backend runs separately (see CLAUDE.md).",
+  "scripts": {
+    "dev": "python3 -m http.server 8080"
+  }
+}
