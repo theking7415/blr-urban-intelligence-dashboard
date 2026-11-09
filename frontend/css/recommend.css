@@ -12,6 +12,16 @@
   font-size: 0.85rem;
   width: 260px;
   max-width: calc(100vw - 2rem);
+  /* A flex column so the body below can shrink to whatever height the
+     right-hand control column leaves it (see the column rules at the end of
+     map.css) and scroll internally, rather than overflowing onto the legend. */
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.recommend-toggle {
+  flex: none;
 }
 
 .recommend-toggle {
@@ -40,11 +50,15 @@
 .recommend-body {
   border-top: 1px solid var(--ward-stroke);
   padding: 0.65rem 0.7rem 0.75rem;
-  /* Same short-viewport concern as .layer-toggle (see its comment in
-     map.css): this can grow tall once results are showing, so cap it and
-     scroll rather than run off-screen. */
-  max-height: calc(100vh - var(--topbar-height) - 6.5rem);
+  /* Height is set by layout, not a viewport guess: the control column in
+     map.css gives this panel only the space above the legend, and the body
+     takes whatever of that the toggle header doesn't. The old fixed
+     `100vh - …` cap knew nothing about the legend, which is exactly how the
+     results list ended up underneath it. */
+  flex: 1 1 auto;
+  min-height: 0;
   overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .recommend-control:not(.recommend-control--open) .recommend-body {
