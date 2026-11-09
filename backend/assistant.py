@@ -11,13 +11,22 @@ sends raw CSVs or the full 198-ward dataset — only what the question needs —
 to stay well within Gemini's free tier request limits, and the API key is
 only ever read server-side (never exposed to the frontend).
 
-Phase 6 (the Recommendation Engine) doesn't exist yet, so this module never
-fabricates placement suggestions — the system prompt tells Gemini to say so
-plainly instead of guessing. Foresight (Phase 5) IS built and is grounded
-here like the other modules, with one extra instruction the others don't
-need: its risk score is higher-is-worse and is an explicit scenario rather
-than a forecast, so the prompt requires both to be stated rather than left
-for the reader to infer.
+Foresight (Phase 5) is grounded here like the other modules, with one extra
+instruction the others don't need: its risk score is higher-is-worse and is
+an explicit scenario rather than a forecast, so the prompt requires both to
+be stated rather than left for the reader to infer.
+
+Recommendation Engine (Phase 6) questions are handled *outside* the Gemini
+path entirely, in `ask()`, before any context is built or any model call is
+made — see `parse_recommendation_budget()` below. A placement is real
+optimisation output from `backend/recommender.py`, never something an LLM
+should be free to paraphrase numbers out of, so a question with an explicit
+budget ("3 hospitals and 5 metro stations") runs the actual recommender and
+returns its output as structured data (`recommendation` in the response) for
+the frontend to render as icons + a table — no Gemini call spent on it. A
+recommendation-shaped question with no explicit budget short-circuits the
+same way, returning `needs_budget` so the frontend can offer an inline
+budget form instead of guessing a number.
 """
 import os
 import re
@@ -58,11 +67,13 @@ Answer only using the CONTEXT DATA block you are given below the question — it
 actual computed metrics relevant to this question, pulled live from the platform's API. Never \
 invent ward names, scores, or statistics that aren't in that block.
 
-The platform currently has four working modules, all reflected in the context data when relevant:
+The platform currently has five working modules, all reflected in the context data when relevant:
 - Accessibility Score (0-100): schools/hospitals/parks/transport access per ward, population-normalised
 - Governance Score (0-100): resolution rate, complaint volume, and trend from 2020-2025 grievance data
 - Livability Score (0-100): the average of Accessibility and Governance
 - Foresight / Infrastructure Risk (0-100): which wards are on track to become underserved
+- Recommendation Engine: suggests where to place new schools/hospitals/parks/bus stops/metro stations \
+for the most citywide impact, given a budget (a count per facility type)
 
 Foresight needs two things said whenever you use it, because both are easy for a reader to get \
 backwards:
@@ -74,10 +85,12 @@ and how far out it sits, holds today's facilities fixed, and recomputes the Acce
 it a projection or a scenario. Never call it a prediction of what will happen, and never present a \
 projected population as a measured one.
 
-One module described in the platform's README is NOT built yet: the Recommendation Engine (facility \
-placement suggestions). If a question needs it, say plainly that module isn't built yet rather than \
-guessing or fabricating a placement recommendation. If the question is partly answerable from the four \
-working modules, answer that part and then note what's missing.
+You will never actually be asked a Recommendation Engine question with an explicit budget — those are \
+answered directly from real optimisation output before your input is needed at all, and never reach \
+you. If you somehow do receive a placement-style question (e.g. "where should we build") with no \
+budget/placement data in the context block, tell the user to say how many of each facility type they \
+want (e.g. "3 hospitals and 5 metro stations") rather than inventing a placement yourself — never \
+fabricate a ward name or a distance number for this module.
 
 Be concise and plain-spoken (a journalist or citizen is reading this, not an analyst). Cite the actual \
 numbers behind any claim. If the context data doesn't cover something, say you don't have that data \
@@ -326,6 +339,91 @@ def build_context(question: str, ward_nos: list[int]) -> dict:
     return context
 
 
+_FACILITY_LABELS = {
+    "schools": "schools",
+    "hospitals": "hospitals",
+    "parks": "parks",
+    "bus_stops": "bus stops",
+    "metro_stations": "metro stations",
+}
+
+# Ordered so a two-word type (metro stations, bus stops) can't be shadowed by
+# a shorter pattern matching first — not actually order-sensitive here since
+# each facility type is searched independently, but kept in the same order
+# as FACILITY_TYPES in recommender.py for readability.
+_FACILITY_PATTERNS = [
+    ("schools", r"schools?"),
+    ("hospitals", r"hospitals?|clinics?"),
+    ("parks", r"parks?"),
+    ("bus_stops", r"bus\s*stops?"),
+    ("metro_stations", r"metro\s*stations?"),
+]
+
+_NUMBER_WORDS = {
+    "a": 1, "an": 1, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5,
+    "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10,
+}
+
+_RECOMMENDATION_KEYWORDS = [
+    "recommend", "recommendation", "where should", "where would", "where to build",
+    "where to place", "build a", "build an", "place a", "place an", "placement",
+    "new school", "new hospital", "new park", "new bus stop", "new metro",
+    "plan new facilities",
+]
+
+
+def is_recommendation_question(question: str) -> bool:
+    lowered = question.lower()
+    return any(k in lowered for k in _RECOMMENDATION_KEYWORDS)
+
+
+def parse_recommendation_budget(question: str) -> dict[str, int]:
+    """Pull an explicit per-facility-type count out of the question, e.g.
+    "3 hospitals and 5 metro stations" -> {"hospitals": 3, "metro_stations": 5}.
+
+    Only digits and small number words (one-ten, a/an) are recognised —
+    anything vaguer ("some hospitals", "a few parks") is deliberately left
+    unmatched, so the caller falls back to asking for an explicit budget
+    instead of guessing one.
+    """
+    lowered = question.lower()
+    number_alt = "|".join(_NUMBER_WORDS)
+    budget: dict[str, int] = {}
+    for facility_type, pattern in _FACILITY_PATTERNS:
+        regex = rf"\b(\d+|{number_alt})\s*x?\s*(?:new|more|additional)?\s*(?:{pattern})\b"
+        for match in re.finditer(regex, lowered):
+            raw = match.group(1)
+            count = int(raw) if raw.isdigit() else _NUMBER_WORDS[raw]
+            budget[facility_type] = budget.get(facility_type, 0) + count
+    return budget
+
+
+def _mentioned_facility_types(question: str) -> list[str]:
+    """Facility types named in the question, with or without a number — used
+    to pre-highlight the right fields in the frontend's budget quick-form."""
+    lowered = question.lower()
+    return [ft for ft, pattern in _FACILITY_PATTERNS if re.search(pattern, lowered)]
+
+
+def _recommendation_summary(result: dict) -> str:
+    parts = []
+    for r in result["results"]:
+        label = _FACILITY_LABELS[r["facility_type"]]
+        if r["placed"] < r["requested"]:
+            parts.append(
+                f"{r['placed']} of {r['requested']} requested {label} "
+                f"(that's every currently-underserved ward for this category)"
+            )
+        else:
+            parts.append(f"{r['placed']} {label}")
+    if not parts:
+        return "None of the requested facility types had a budget above zero — try again with at least one count."
+    return (
+        f"Based on current service gaps, here's where I'd place {', '.join(parts)} "
+        f"for the most citywide impact:"
+    )
+
+
 def _error_code(error: Exception | None) -> int | None:
     """HTTP status behind a google-genai error, if it exposes one."""
     code = getattr(error, "code", None)
@@ -381,7 +479,34 @@ def _readable_error(error: Exception | None) -> str:
 
 def ask(question: str) -> dict:
     """Resolve wards, build grounding context, call Gemini, return the
-    answer plus which wards it was grounded in (for the UI to link out to)."""
+    answer plus which wards it was grounded in (for the UI to link out to).
+
+    Recommendation Engine questions are intercepted before any of that: a
+    placement is real optimisation output, not something to let an LLM
+    paraphrase numbers out of, so this runs backend.recommender directly
+    and returns its output as structured data — no Gemini call, no context
+    block, no chance of a fabricated ward or distance.
+    """
+    if is_recommendation_question(question):
+        budget = parse_recommendation_budget(question)
+        if not budget:
+            return {
+                "answer": (
+                    "Tell me how many of each you'd like placed — for example \"3 hospitals "
+                    "and 5 metro stations\" — or use the quick form below to set a budget."
+                ),
+                "wards": [],
+                "needs_budget": True,
+                "facility_types": _mentioned_facility_types(question),
+            }
+        from backend.recommender import recommend as recommender_recommend
+        result = recommender_recommend(budget)
+        return {
+            "answer": _recommendation_summary(result),
+            "wards": [],
+            "recommendation": {"budget": budget, **result},
+        }
+
     api_key = os.environ.get("GEMINI_API_KEY")
     if not api_key:
         raise RuntimeError("GEMINI_API_KEY is not set — copy .env.example to .env and fill it in.")

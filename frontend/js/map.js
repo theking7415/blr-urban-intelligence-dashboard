@@ -175,7 +175,14 @@ layerControl.onAdd = function () {
 // --- Legend control (bottom-right), only shown for score layers ---
 // Content built by the shared buildScoreLegendHTML (js/colors.js) so the map,
 // ward, and compare pages all render an identical key for the same ramp.
-const legendControl = L.control({ position: "bottomright" });
+// Lives in the TOP-right corner container alongside the Recommendation
+// Engine panel (recommend.js), not bottom-right. Leaflet's corners are
+// independent containers, so a bottom-right legend and a top-right panel had
+// no idea the other existed — once recommendations filled the panel, it grew
+// straight down underneath the legend. Sharing one container lets map.css
+// lay them out as a single column (panel on top, legend pinned to the
+// bottom) where the panel only ever gets the space the legend leaves it.
+const legendControl = L.control({ position: "topright" });
 legendControl.onAdd = function () {
   this._div = L.DomUtil.create("div", "score-legend");
   return this._div;

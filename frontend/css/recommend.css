@@ -1,0 +1,187 @@
+/* Recommendation Engine control (top-right on map.html) — a collapsed
+   "Plan new facilities" button that expands into a budget form, then shows
+   ranked placements with rationale. Mirrors .layer-toggle's box styling
+   (top-left) for visual consistency, but needs its own width/scroll rules
+   since it holds a form + a results list rather than a flat option list. */
+
+.recommend-control {
+  background: var(--panel-bg);
+  border: 1px solid var(--ward-stroke);
+  border-radius: 6px;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12);
+  font-size: 0.85rem;
+  width: 260px;
+  max-width: calc(100vw - 2rem);
+  /* A flex column so the body below can shrink to whatever height the
+     right-hand control column leaves it (see the column rules at the end of
+     map.css) and scroll internally, rather than overflowing onto the legend. */
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.recommend-toggle {
+  flex: none;
+}
+
+.recommend-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  border: none;
+  background: none;
+  padding: 0.6rem 0.7rem;
+  font: inherit;
+  font-weight: 600;
+  color: var(--chrome);
+  cursor: pointer;
+}
+
+.recommend-toggle__chevron {
+  color: var(--chrome-muted);
+  transition: transform 0.15s ease;
+}
+
+.recommend-control--open .recommend-toggle__chevron {
+  transform: rotate(180deg);
+}
+
+.recommend-body {
+  border-top: 1px solid var(--ward-stroke);
+  padding: 0.65rem 0.7rem 0.75rem;
+  /* Height is set by layout, not a viewport guess: the control column in
+     map.css gives this panel only the space above the legend, and the body
+     takes whatever of that the toggle header doesn't. The old fixed
+     `100vh - …` cap knew nothing about the legend, which is exactly how the
+     results list ended up underneath it. */
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.recommend-control:not(.recommend-control--open) .recommend-body {
+  display: none;
+}
+
+.recommend-field {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.4rem;
+}
+
+.recommend-field label {
+  color: var(--chrome);
+}
+
+.recommend-field input {
+  width: 3.5rem;
+  text-align: right;
+  font: inherit;
+  padding: 0.2rem 0.35rem;
+  border: 1px solid var(--ward-stroke);
+  border-radius: 4px;
+  background: var(--bg);
+  color: var(--chrome);
+}
+
+.recommend-submit {
+  width: 100%;
+  margin-top: 0.5rem;
+  border: none;
+  background: var(--accent);
+  color: #fff;
+  font: inherit;
+  font-weight: 600;
+  padding: 0.45rem 0.6rem;
+  border-radius: 5px;
+  cursor: pointer;
+}
+
+.recommend-submit:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.recommend-status {
+  margin-top: 0.5rem;
+  color: var(--chrome-muted);
+  font-size: 0.8rem;
+}
+
+.recommend-status--error {
+  color: var(--accent);
+}
+
+.recommend-clear {
+  width: 100%;
+  margin-top: 0.4rem;
+  border: 1px solid var(--ward-stroke);
+  background: none;
+  color: var(--chrome-muted);
+  font: inherit;
+  padding: 0.35rem 0.6rem;
+  border-radius: 5px;
+  cursor: pointer;
+}
+
+.recommend-results {
+  margin-top: 0.65rem;
+  border-top: 1px solid var(--ward-stroke);
+  padding-top: 0.6rem;
+}
+
+.recommend-results__group {
+  margin-bottom: 0.7rem;
+}
+
+.recommend-results__group-heading {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-weight: 600;
+  margin-bottom: 0.3rem;
+}
+
+.recommend-results__swatch {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex: none;
+}
+
+.recommend-results__placement {
+  padding: 0.35rem 0.4rem;
+  border-radius: 4px;
+  margin-bottom: 0.2rem;
+}
+
+.recommend-results__placement:hover {
+  background: var(--bg);
+}
+
+.recommend-results__placement-name {
+  font-weight: 600;
+  color: var(--chrome);
+}
+
+.recommend-results__placement-detail {
+  color: var(--chrome-muted);
+  font-size: 0.78rem;
+  line-height: 1.35;
+}
+
+.recommend-marker-popup {
+  font-size: 0.85rem;
+  line-height: 1.4;
+}
+
+@media (max-width: 480px) {
+  .recommend-control {
+    width: calc(100vw - 1.5rem);
+  }
+}

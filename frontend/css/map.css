@@ -171,6 +171,14 @@
   padding: 0.6rem 0.55rem;
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12);
   font-size: 0.85rem;
+  /* Leaflet anchors this to the top-left corner and it only grows downward
+     as metric groups are added (now 4: Livability/Accessibility/Governance/
+     Foresight). On short viewports the uncapped box runs down far enough to
+     sit under the assistant bubble (fixed bottom-left, higher z-index — see
+     assistant-widget.css), which then visually covers its lowest option(s).
+     Cap it to leave room for the bubble and scroll internally instead. */
+  max-height: calc(100vh - var(--topbar-height) - 6.5rem);
+  overflow-y: auto;
 }
 
 /* Control heading ("Map layer") — names the whole control, so it sits apart
@@ -239,5 +247,52 @@
 
   .layer-toggle {
     font-size: 0.8rem;
+  }
+}
+
+/* --- Right-hand control column ---------------------------------------------
+   The Recommendation Engine panel and the score legend share Leaflet's
+   top-right corner container (see the legendControl comment in map.js).
+   Stretch that container to the full map height and make it a flex column:
+   the planner sits at the top and takes whatever height is left, the legend
+   is pushed to the bottom by margin-top:auto. The planner shrinks and scrolls
+   inside its own box instead of running under the legend, so both stay fully
+   visible and usable at once. `order` pins the stacking regardless of which
+   control happens to be added to the map first (the legend is added only
+   after ward data loads, the planner immediately). */
+.leaflet-top.leaflet-right {
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  /* Minimum breathing room between planner and legend. The legend's
+     margin-top:auto soaks up any spare height, but when the planner is full
+     there is none, and without a gap the two boxes butt edge to edge. */
+  row-gap: 10px;
+}
+
+.leaflet-top.leaflet-right .recommend-control {
+  order: 1;
+  flex: 0 1 auto;
+  min-height: 0;
+}
+
+.leaflet-top.leaflet-right .score-legend {
+  order: 2;
+  flex: none;
+  margin-top: auto;
+  /* Clears the Leaflet attribution line, which still lives in the
+     bottom-right corner container underneath this column. */
+  margin-bottom: 24px;
+}
+
+/* On anything wider than a phone, give the legend the planner's width so the
+   right-hand column reads as one aligned stack rather than two boxes with a
+   ragged left edge. (On phones the planner goes near-full-width — see
+   recommend.css — and a legend that wide would cover far more map than it
+   needs to, so it keeps its natural width there.) */
+@media (min-width: 481px) {
+  .leaflet-top.leaflet-right .score-legend {
+    width: 260px;
   }
 }

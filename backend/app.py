@@ -24,6 +24,7 @@ from backend.data import (
     load_ward_boundaries,
     load_ward_index,
 )
+from backend.recommender import FACILITY_TYPES, recommend as recommender_recommend
 from backend.scoring import (
     all_anomalies,
     all_department_scores,
@@ -177,6 +178,27 @@ def get_departments() -> list[dict]:
 def get_anomalies() -> list[dict]:
     """Currently-flagged governance anomalies, most severe first."""
     return all_anomalies()
+
+
+@app.get("/api/recommend/facility-types")
+def get_recommend_facility_types() -> list[str]:
+    """Facility types the Recommendation Engine accepts a budget for."""
+    return FACILITY_TYPES
+
+
+class RecommendationRequest(BaseModel):
+    budget: dict[str, int]
+
+
+@app.post("/api/recommend")
+def post_recommend(body: RecommendationRequest) -> dict:
+    """Recommended facility placements for a budget (e.g. {"schools": 5,
+    "hospitals": 2}) — see backend/recommender.py for the placement logic.
+    Runs live per request since the budget is an open-ended runtime input."""
+    try:
+        return recommender_recommend(body.budget)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
 
 
 class AssistantQuestion(BaseModel):
