@@ -10,6 +10,15 @@ full per-category breakdown for the ward deep-dive.
 Keeping the heavy geometry work in the offline script means the backend never
 depends on shapely/pyproj at request time and never recomputes on the fly.
 """
+import json
+
+from backend.osm import UNITS
+
+# Mirrors backend/access_model.CATCHMENT_M without importing numpy into the
+# request path; tests in that module's consumers would catch drift, and
+# scripts/compute_accessibility.py asserts they match on every run.
+CATCHMENT_M = {"schools": 2000.0, "hospitals": 5000.0, "parks": 1000.0,
+               "bus_stops": 800.0, "metro_stations": 2000.0}
 from backend.data import (
     load_accessibility,
     load_anomalies,
@@ -21,7 +30,7 @@ from backend.data import (
 )
 
 # Categories as presented in the UI. Transport is a derived blend of the two
-# transit sub-scores, so its counts come from bus + metro combined.
+# transit sub-scores (65% bus, 35% metro); its breakdown lists both modes.
 CATEGORY_LABELS = {
     "schools": "Schools",
     "hospitals": "Hospitals",
@@ -30,39 +39,73 @@ CATEGORY_LABELS = {
 }
 
 
+def _median(values) -> float:
+    v = sorted(values)
+    n = len(v)
+    return v[n // 2] if n % 2 else (v[n // 2 - 1] + v[n // 2]) / 2
+
+
+def _typical_amounts(cat: str) -> dict:
+    """Median ward's figures for a category, so the UI can put a ward's own
+    numbers next to a typical one ("nearest school 1.2 km; typical ward
+    600 m") instead of leaving readers to judge a raw figure unaided."""
+    rows = load_accessibility()
+    return {
+        "nearest_m": _median(float(r[f"{cat}_nearest_m"]) for r in rows),
+        "per_10k": _median(float(r[f"{cat}_per_10k"]) for r in rows),
+    }
+
+
+def _wards_better(rows, key: str, mine: float) -> int:
+    return sum(1 for r in rows if float(r[key]) > mine)
+
+
+def _wards_worse(rows, key: str, mine: float) -> int:
+    return sum(1 for r in rows if float(r[key]) < mine)
+
+
 def _category_breakdown(row) -> list[dict]:
-    """Per-category detail for one ward: counts, per-10k rate, sub-score."""
-    out = []
-    for cat in ("schools", "hospitals", "parks"):
-        out.append({
-            "category": cat,
-            "label": CATEGORY_LABELS[cat],
-            "within": int(row[f"{cat}_within"]),
-            "nearby": int(row[f"{cat}_nearby"]),
+    """Per-category detail for one ward (2SFCA - see backend/access_model.py).
+
+    per_10k     supply per 10,000 residents once it's shared with everyone
+                else in reach (distance-weighted) - the scored number;
+    reach       what the typical resident can reach, before sharing;
+    nearest_m   the typical resident's distance to the nearest one;
+    catchment_m how far counts as "in reach" at all.
+    `unit` says what is counted (backend/osm.py UNITS): parks are hectares of
+    public park and buses are weekday departures, not facility counts.
+    Transport has no combined figures - bus departures and metro stations
+    can't be added together."""
+    rows = load_accessibility()
+
+    def amounts(cat: str) -> dict:
+        score = float(row[f"{cat}_score"])
+        return {
+            "unit": UNITS[cat],
+            "catchment_m": CATCHMENT_M[cat],
+            "reach": float(row[f"{cat}_reach"]),
+            "nearest_m": float(row[f"{cat}_nearest_m"]),
             "per_10k": float(row[f"{cat}_per_10k"]),
-            "score": float(row[f"{cat}_score"]),
-        })
-    # Transport rolls up bus + metro; expose both modes for transparency.
+            "score": score,
+            "wards_better_served": _wards_better(rows, f"{cat}_score", score),
+            "wards_worse_served": _wards_worse(rows, f"{cat}_score", score),
+            "wards_total": len(rows),
+            "typical": _typical_amounts(cat),
+        }
+
+    out = [
+        {"category": cat, "label": CATEGORY_LABELS[cat], **amounts(cat)}
+        for cat in ("schools", "hospitals", "parks")
+    ]
+    transport = float(row["transport_score"])
     out.append({
         "category": "transport",
         "label": CATEGORY_LABELS["transport"],
-        "within": int(row["bus_stops_within"] + row["metro_stations_within"]),
-        "nearby": int(row["bus_stops_nearby"] + row["metro_stations_nearby"]),
-        "score": float(row["transport_score"]),
-        "modes": {
-            "bus_stops": {
-                "within": int(row["bus_stops_within"]),
-                "nearby": int(row["bus_stops_nearby"]),
-                "per_10k": float(row["bus_stops_per_10k"]),
-                "score": float(row["bus_stops_score"]),
-            },
-            "metro_stations": {
-                "within": int(row["metro_stations_within"]),
-                "nearby": int(row["metro_stations_nearby"]),
-                "per_10k": float(row["metro_stations_per_10k"]),
-                "score": float(row["metro_stations_score"]),
-            },
-        },
+        "score": transport,
+        "wards_better_served": _wards_better(rows, "transport_score", transport),
+        "wards_worse_served": _wards_worse(rows, "transport_score", transport),
+        "wards_total": len(rows),
+        "modes": {"bus_stops": amounts("bus_stops"), "metro_stations": amounts("metro_stations")},
     })
     return out
 
@@ -88,12 +131,42 @@ def ward_score(ward_no: int) -> dict | None:
     row = next((r for r in load_accessibility() if int(r["ward_no"]) == ward_no), None)
     if row is None:
         return None
+    rows = load_accessibility()
+    score = float(row["accessibility_score"])
     return {
         "ward_no": int(row["ward_no"]),
         "ward_name": row["ward_name"],
         "population": int(row["population"]),
-        "accessibility_score": float(row["accessibility_score"]),
+        "accessibility_score": score,
+        "wards_better_served": _wards_better(rows, "accessibility_score", score),
+        "wards_worse_served": _wards_worse(rows, "accessibility_score", score),
+        "wards_total": len(rows),
         "categories": _category_breakdown(row),
+    }
+
+
+def _backlog_fields(row: dict) -> dict:
+    """Complaint Backlog evidence (see scripts/grievance_metrics.py): how many
+    complaints old enough to judge are still open, against what's normal."""
+    return {
+        "score": float(row["backlog_score"]),
+        "eligible_complaints": int(row["backlog_eligible"]),
+        "open_complaints": int(row["backlog_open"]),
+        "backlog_rate": float(row["backlog_rate"]),
+        "expected_rate": float(row["backlog_expected_rate"]),
+        "ratio": float(row["backlog_ratio"]),
+    }
+
+
+def _trend_fields(row: dict) -> dict:
+    """Year-on-year complaint trend, relative to the citywide change."""
+    return {
+        "score": float(row["trend_score"]),
+        "recent_complaints": int(row["recent_complaints"]),
+        "prior_complaints": int(row["prior_complaints"]),
+        "trend_delta_pct": float(row["trend_delta_pct"]),
+        "relative_trend_pct": float(row["relative_trend_pct"]),
+        "city_change_pct": float(row["trend_city_change_pct"]),
     }
 
 
@@ -104,12 +177,17 @@ def all_ward_governance_scores() -> list[dict]:
             "ward_no": int(r["ward_no"]),
             "ward_name": r["ward_name"],
             "governance_score": float(r["governance_score"]),
-            "resolution_score": float(r["resolution_score"]),
+            "backlog_score": float(r["backlog_score"]),
             "volume_score": float(r["volume_score"]),
             "trend_score": float(r["trend_score"]),
         }
         for r in load_governance()
     ]
+
+
+def typical_complaints_per_10k() -> float:
+    """Median ward's complaints per 10,000 residents, 2020-2025."""
+    return round(_median(float(r["complaints_per_10k"]) for r in load_governance()), 1)
 
 
 def ward_governance_score(ward_no: int) -> dict | None:
@@ -125,23 +203,14 @@ def ward_governance_score(ward_no: int) -> dict | None:
         "ward_name": row["ward_name"],
         "population": int(row["population"]),
         "governance_score": float(row["governance_score"]),
-        "resolution": {
-            "score": float(row["resolution_score"]),
-            "resolution_rate": float(row["resolution_rate"]),
-            "total_complaints": int(row["total_complaints"]),
-            "resolved_complaints": int(row["resolved_complaints"]),
-            "excluded_complaints": int(row["excluded_complaints"]),
-        },
+        "backlog": _backlog_fields(row),
         "volume": {
             "score": float(row["volume_score"]),
             "complaints_per_10k": float(row["complaints_per_10k"]),
+            "total_complaints": int(row["total_complaints"]),
+            "typical_complaints_per_10k": typical_complaints_per_10k(),
         },
-        "trend": {
-            "score": float(row["trend_score"]),
-            "trend_delta_pct": float(row["trend_delta_pct"]),
-            "recent_complaints": int(row["recent_complaints"]),
-            "prior_complaints": int(row["prior_complaints"]),
-        },
+        "trend": _trend_fields(row),
     }
 
 
@@ -178,23 +247,26 @@ def ward_livability_score(ward_no: int) -> dict | None:
 
 
 def all_department_scores() -> list[dict]:
-    """Department performance rankings, already sorted best-to-worst by
-    scripts/compute_departments.py."""
+    """Every complaint category, already ordered by scripts/compute_departments.py:
+    ranked departments best-to-worst, then the unranked ones.
+
+    `ranking_status` is "ranked", "not_department" (a catch-all or
+    time-limited category - not a department to rank) or "too_few" (not enough
+    complaints to judge); `not_ranked_reason` says why in plain language.
+    Scores are present for every row, but only "ranked" rows have a rank."""
     return [
         {
             "department": r["department"],
+            "ranking_status": r["ranking_status"],
+            "not_ranked_reason": r["not_ranked_reason"] or None,
             "department_score": float(r["department_score"]),
-            "resolution_score": float(r["resolution_score"]),
-            "resolution_rate": float(r["resolution_rate"]),
-            "volume_score": float(r["volume_score"]),
-            "complaint_share_pct": float(r["complaint_share_pct"]),
-            "trend_score": float(r["trend_score"]),
-            "trend_delta_pct": float(r["trend_delta_pct"]),
             "total_complaints": int(r["total_complaints"]),
-            "resolved_complaints": int(r["resolved_complaints"]),
-            "excluded_complaints": int(r["excluded_complaints"]),
-            "recent_complaints": int(r["recent_complaints"]),
-            "prior_complaints": int(r["prior_complaints"]),
+            "complaint_share_pct": float(r["complaint_share_pct"]),
+            "helpdesk_logged_share": float(r["helpdesk_logged_share"]),
+            "top_complaint_types": json.loads(r["top_complaint_types"]),
+            "stuck_complaint_types": json.loads(r["stuck_complaint_types"]),
+            "backlog": _backlog_fields(r),
+            "trend": _trend_fields(r),
         }
         for r in load_departments()
     ]
@@ -214,10 +286,19 @@ def all_anomalies() -> list[dict]:
             "flags": [f for f in r["flags"].split(";") if f],
             "complaints_per_10k": float(r["complaints_per_10k"]),
             "complaints_per_10k_zscore": float(r["complaints_per_10k_zscore"]),
-            "resolution_rate": float(r["resolution_rate"]),
-            "resolution_rate_zscore": float(r["resolution_rate_zscore"]),
+            "typical_complaints_per_10k": typical_complaints_per_10k(),
+            "backlog_open": int(r["backlog_open"]),
+            "backlog_eligible": int(r["backlog_eligible"]),
+            "backlog_rate": float(r["backlog_rate"]),
+            "backlog_expected_rate": float(r["backlog_expected_rate"]),
+            "backlog_ratio": float(r["backlog_ratio"]),
+            "backlog_zscore": float(r["backlog_zscore"]),
+            "recent_complaints": int(r["recent_complaints"]),
+            "prior_complaints": int(r["prior_complaints"]),
             "trend_delta_pct": float(r["trend_delta_pct"]),
-            "trend_delta_pct_zscore": float(r["trend_delta_pct_zscore"]),
+            "relative_trend_pct": float(r["relative_trend_pct"]),
+            "city_change_pct": float(r["trend_city_change_pct"]),
+            "trend_zscore": float(r["trend_zscore"]),
         }
         for r in load_anomalies()
     ]

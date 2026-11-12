@@ -36,11 +36,12 @@ const METRICS = [
   { key: "parks", label: "Parks", field: "parks_score" },
   { key: "transport", label: "Transport", field: "transport_score" },
   { key: "governance", label: "Governance (overall)", field: "governance_score", group: "Governance" },
+  { key: "backlog", label: "Complaint backlog", field: "backlog_score" },
   { key: "volume", label: "Complaint volume", field: "volume_score" },
-  { key: "trend", label: "Trend", field: "trend_score" },
+  { key: "trend", label: "Complaint trend", field: "trend_score" },
   { key: "foresight", label: "Infrastructure risk", field: "infrastructure_risk", group: "Foresight", ramp: "risk" },
-  { key: "growth", label: "Growth pressure", field: "growth_pressure", ramp: "risk" },
-  { key: "erosion", label: "Service erosion", field: "service_erosion_score", ramp: "risk" },
+  { key: "growth", label: "Expected growth", field: "growth_pressure", ramp: "risk" },
+  { key: "erosion", label: "Strain from growth", field: "service_erosion_score", ramp: "risk" },
 ];
 
 // Colour + legend for a metric, picked off its ramp. Keeps every ramp-aware
@@ -98,9 +99,9 @@ function showWardPanel(props) {
   if (scores && scores.governance_score != null) {
     scoreBlock += `
       <dt>Governance</dt><dd>${scores.governance_score.toFixed(1)} / 100</dd>
-      <dt class="ward-panel__sub">· Resolution rate</dt><dd>${scores.resolution_score.toFixed(0)}</dd>
+      <dt class="ward-panel__sub">· Complaint backlog</dt><dd>${scores.backlog_score.toFixed(0)}</dd>
       <dt class="ward-panel__sub">· Complaint volume</dt><dd>${scores.volume_score.toFixed(0)}</dd>
-      <dt class="ward-panel__sub">· Trend</dt><dd>${scores.trend_score.toFixed(0)}</dd>
+      <dt class="ward-panel__sub">· Complaint trend</dt><dd>${scores.trend_score.toFixed(0)}</dd>
     `;
   }
   if (scores && scores.infrastructure_risk != null) {
@@ -109,8 +110,8 @@ function showWardPanel(props) {
     // direction is good.
     scoreBlock += `
       <dt>Infrastructure risk</dt><dd>${scores.infrastructure_risk.toFixed(1)} / 100 · ${scores.risk_band}</dd>
-      <dt class="ward-panel__sub">· Growth pressure</dt><dd>${scores.growth_pressure.toFixed(0)}</dd>
-      <dt class="ward-panel__sub">· Service erosion</dt><dd>${scores.service_erosion_score.toFixed(0)}</dd>
+      <dt class="ward-panel__sub">· Expected growth</dt><dd>${scores.growth_pressure.toFixed(0)}</dd>
+      <dt class="ward-panel__sub">· Strain from growth</dt><dd>${scores.service_erosion_score.toFixed(0)}</dd>
     `;
   }
   panelContent.innerHTML = `

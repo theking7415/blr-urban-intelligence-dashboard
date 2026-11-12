@@ -1,49 +1,33 @@
 """
-Computes the per-ward Accessibility Score (0-100) from OSM amenity data.
+Computes the per-ward Accessibility Score (0-100).
 
-Follows the algorithm in README.md § Scoring methodology, with the specific,
-documented choices below made to keep the score fair and hard to game:
+Access is measured with two-step floating catchment area (2SFCA) - see
+backend/access_model.py for the method and why it replaced per-ward counting
+on 2026-11-11. The same model drives Foresight's projection and the
+Recommendation Engine, so all three agree on what "access" means.
 
-Categories (per README): Schools, Hospitals, Parks, Transport.
-  Transport combines bus stops and metro stations.
+Per category, per ward:
+  {cat}_per_10k   population-weighted mean 2SFCA access x 10,000: supply per
+                  10,000 residents, counting everyone who shares it and
+                  weighting by distance. This is what's scored.
+  {cat}_reach     the typical resident's distance-weighted supply within the
+                  catchment (before sharing it with anyone) - context only.
+  {cat}_nearest_m the typical resident's straight-line distance to the
+                  nearest facility - context only.
+Units: schools / hospitals / metro stations are facilities; bus stops are
+weekday bus departures; parks are hectares of public park. Population is the
+2011 Census (backend/population.py).
 
-1. Spatial counting with edge correction.
-   For each ward we count facilities INSIDE the ward, plus facilities OUTSIDE
-   but within a reasonable catchment buffer of the ward border. A school just
-   across a boundary still serves residents, so ignoring it would unfairly
-   penalise small/edge wards. Buffer-zone facilities are shared with the
-   neighbouring ward and slightly less convenient, so they count at half weight
-   (BUFFER_WEIGHT). Catchment distances differ by how far people realistically
-   travel for each service (schools/parks: walk; hospitals/metro: travel further).
-   Distances are computed in UTM 43N (EPSG:32643) so buffers are true metres,
-   not degrees — a degree of longitude is ~108 km at the equator but the metre
-   is constant, and Bengaluru sits in UTM zone 43N.
+Scoring (unchanged from before 2SFCA):
+  - each category scaled 0-100 against the 95th-percentile ward (P95_CAP):
+    0 -> 0, >= p95 -> 100, linear between, so a handful of extreme wards
+    can't compress everyone else;
+  - Transport = 0.65 bus + 0.35 metro (bus is citywide coverage; metro is
+    high-value but sparse);
+  - Accessibility = equal 25% of Schools, Hospitals, Parks, Transport.
 
-2. Population normalisation.
-   Counts are converted to facilities per 10,000 residents. This stops
-   high-population wards from looking underserved purely because more people
-   share the same facilities, and stops large-area wards from winning by
-   accumulating raw counts. (Ward populations here are all 19k-37k with no
-   zeros, so per-capita division is stable.)
-
-3. Fair 0-100 scaling.
-   Per-capita rates are right-skewed: a handful of low-population wards post
-   very high rates. Plain min-max would let one outlier compress every other
-   ward toward zero. Instead we scale linearly against the 95th percentile of
-   each category (P95_CAP): rate 0 -> 0, rate >= p95 -> 100. A genuinely
-   unserved ward still floors at 0; no single ward can distort the rest.
-
-4. Category weights (CATEGORY_WEIGHTS, TRANSPORT_WEIGHTS).
-   Equal 25% across the four README categories — the neutral default, with no
-   implicit claim that (say) hospitals matter more than schools. Within
-   Transport, bus stops carry more weight than metro because the bus network
-   has citywide coverage while the metro is high-capacity but geographically
-   sparse; splitting this way lets metro access count without either drowning
-   in bus-stop counts or dominating on the strength of a single nearby station.
-
-All intermediate values (raw within/nearby counts, per-10k rates, per-category
-sub-scores) are written to the output CSV, not just the headline score, so the
-score is fully auditable — nothing is hidden behind the final number.
+Also writes data/processed/access_grid.npz - the grid, supplies and per-cell
+access - which compute_foresight.py and backend/recommender.py build on.
 
 Output: data/processed/accessibility_scores.csv (one row per ward).
 
@@ -52,169 +36,89 @@ Run with: .venv/bin/python scripts/compute_accessibility.py
 from pathlib import Path
 
 import json
+import sys
 
 import numpy as np
 import pandas as pd
-from pyproj import Transformer
-from shapely.geometry import shape
-from shapely.geometry import Point
-from shapely.strtree import STRtree
-from shapely.ops import transform as shp_transform
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))  # so `backend.*` resolves when run as a script
+from backend import access_model as am  # noqa: E402
+from backend.population import ward_population  # noqa: E402
+
 BOUNDARIES_PATH = ROOT / "data/boundaries/198wards.geojson"
-OSM_DIR = ROOT / "data/raw/osm"
 OUT_PATH = ROOT / "data/processed/accessibility_scores.csv"
 
-# Reasonable catchment distance (metres) per facility type — how far a resident
-# will realistically go to reach one. Walk-scale for schools/parks/bus, longer
-# for metro (feeder trip) and hospitals (you travel for healthcare).
-BUFFER_M = {
-    "schools": 800,
-    "hospitals": 2000,
-    "parks": 800,
-    "bus_stops": 500,
-    "metro_stations": 1500,
-}
-
-# Facilities in the buffer ring (outside the ward but within its catchment) are
-# shared with the neighbouring ward and marginally less accessible, so they
-# count for half of an in-ward facility.
-BUFFER_WEIGHT = 0.5
-
-# Robust-scaling cap: rates are normalised against this percentile, not the max.
 P95_CAP = 95
-
-# Weighted combination of the four README categories into the overall score.
-CATEGORY_WEIGHTS = {
-    "schools": 0.25,
-    "hospitals": 0.25,
-    "parks": 0.25,
-    "transport": 0.25,
-}
-# Split of the Transport category between the two transit modes.
+CATEGORY_WEIGHTS = {"schools": 0.25, "hospitals": 0.25, "parks": 0.25, "transport": 0.25}
 TRANSPORT_WEIGHTS = {"bus_stops": 0.65, "metro_stations": 0.35}
-
-# Raw OSM point categories we score (transport is derived from the last two).
-RAW_CATEGORIES = ["schools", "hospitals", "parks", "bus_stops", "metro_stations"]
-
-# Bengaluru is in UTM zone 43N; project lon/lat -> metres for distance work.
-_to_utm = Transformer.from_crs("EPSG:4326", "EPSG:32643", always_xy=True).transform
+RAW_CATEGORIES = am.CATEGORIES
 
 
-def load_wards() -> list[dict]:
-    """Ward records with a UTM-projected shapely geometry attached."""
-    geojson = json.loads(BOUNDARIES_PATH.read_text())
-    wards = []
-    for feature in geojson["features"]:
-        props = feature["properties"]
-        if props.get("WARD_NO") is None:
-            continue
-        geom_utm = shp_transform(_to_utm, shape(feature["geometry"]))
-        wards.append({
-            "ward_no": int(props["WARD_NO"]),
-            "ward_name": props.get("WARD_NAME"),
-            "population": float(props["POP_TOTAL"]),
-            "geom": geom_utm,
-        })
-    return wards
-
-
-def load_points(category: str) -> list[Point]:
-    """OSM points for a category, projected to UTM metres."""
-    geojson = json.loads((OSM_DIR / f"{category}.geojson").read_text())
-    points = []
-    for feature in geojson["features"]:
-        if feature["geometry"]["type"] != "Point":
-            continue
-        lon, lat = feature["geometry"]["coordinates"]
-        points.append(shp_transform(_to_utm, Point(lon, lat)))
-    return points
-
-
-def count_facilities(wards: list[dict], points: list[Point], buffer_m: float):
-    """(within, nearby) counts per ward for one facility category.
-
-    `within` = points inside the ward polygon.
-    `nearby` = points outside the ward but within `buffer_m` of its border.
-    An STRtree over the points keeps this to a bounding-box query per ward
-    rather than every ward against every point.
-    """
-    tree = STRtree(points)
-    within = np.zeros(len(wards))
-    nearby = np.zeros(len(wards))
-    for i, ward in enumerate(wards):
-        geom = ward["geom"]
-        buffered = geom.buffer(buffer_m)
-        # Candidate points whose bounding box intersects the buffered ward.
-        for idx in tree.query(buffered):
-            pt = points[idx]
-            if geom.contains(pt):
-                within[i] += 1
-            elif buffered.contains(pt):
-                nearby[i] += 1
-    return within, nearby
-
-
-def robust_score(rate: np.ndarray) -> np.ndarray:
-    """Scale a per-capita rate to 0-100 against its 95th percentile.
-
-    rate 0 -> 0, rate >= p95 -> 100, linear between. Robust to the handful of
-    low-population wards that post extreme per-capita rates.
-    """
-    cap = np.percentile(rate, P95_CAP)
+def robust_score(rate: np.ndarray, cap: float | None = None) -> np.ndarray:
+    """Scale to 0-100 against the 95th percentile (or a given cap)."""
+    cap = np.percentile(rate, P95_CAP) if cap is None else cap
     if cap <= 0:
         return np.zeros_like(rate)
     return np.clip(rate / cap * 100.0, 0.0, 100.0)
 
 
+def combine(df: pd.DataFrame, prefix: str = "") -> pd.DataFrame:
+    """Transport and overall scores from the five category scores. `prefix`
+    lets Foresight reuse it on its projected_* columns."""
+    df[f"{prefix}transport_score"] = sum(
+        TRANSPORT_WEIGHTS[m] * df[f"{prefix}{m}_score"] for m in TRANSPORT_WEIGHTS
+    ).round(2)
+    df[f"{prefix}accessibility_score"] = sum(
+        CATEGORY_WEIGHTS[c] * df[f"{prefix}{c}_score"] for c in CATEGORY_WEIGHTS
+    ).round(2)
+    return df
+
+
 def main() -> None:
-    wards = load_wards()
-    pop = np.array([w["population"] for w in wards])
-    df = pd.DataFrame({
-        "ward_no": [w["ward_no"] for w in wards],
-        "ward_name": [w["ward_name"] for w in wards],
-        "population": pop.astype(int),
-    })
+    from backend.scoring import CATCHMENT_M as served_catchments
+    if served_catchments != am.CATCHMENT_M:
+        raise SystemExit("backend/scoring.py CATCHMENT_M has drifted from backend/access_model.py - update it.")
+    pops = {w: p["pop_2011"] for w, p in ward_population().items()}
+    grid = am.build_grid(pops, am.load_cell_weights())
+    cells_xy, cells_ward, cells_pop, ward_nos = grid["cells_xy"], grid["cells_ward"], grid["cells_pop"], grid["ward_nos"]
+    print(f"Grid: {len(cells_xy):,} cells of {am.CELL_M:.0f} m over {len(ward_nos)} wards; "
+          f"population within wards: {grid['population_source']}")
 
-    # Per raw category: effective (buffer-weighted) count, per-10k rate, score.
+    names = {int(f["properties"]["WARD_NO"]): f["properties"]["WARD_NAME"]
+             for f in json.loads(BOUNDARIES_PATH.read_text())["features"]}
+    df = pd.DataFrame({"ward_no": ward_nos})
+    df["ward_name"] = df["ward_no"].map(names)
+    df["population"] = df["ward_no"].map(pops).astype(int)
+
+    npz = {"cells_xy": cells_xy, "cells_ward": cells_ward, "cells_pop": cells_pop,
+           "ward_nos": np.array(ward_nos), "park_new_unit_ha": am.park_median_area_ha()}
     for cat in RAW_CATEGORIES:
-        points = load_points(cat)
-        within, nearby = count_facilities(wards, points, BUFFER_M[cat])
-        effective = within + BUFFER_WEIGHT * nearby
-        rate = effective / pop * 10_000
-        score = robust_score(rate)
-        df[f"{cat}_within"] = within.astype(int)
-        df[f"{cat}_nearby"] = nearby.astype(int)
-        df[f"{cat}_per_10k"] = rate.round(3)
-        df[f"{cat}_score"] = score.round(2)
-        print(f"{cat:16s} total within={int(within.sum()):5d} "
-              f"nearby={int(nearby.sum()):5d}  p95 rate/10k={np.percentile(rate, 95):.2f}")
+        sup_xy, sup_s = am.supply_points(cat)
+        res = am.two_step(cells_xy, cells_pop, sup_xy, sup_s, am.CATCHMENT_M[cat])
+        per_10k = am.ward_mean(res["access"], cells_ward, cells_pop, ward_nos) * 10_000
+        cap = float(np.percentile(per_10k, P95_CAP))
+        df[f"{cat}_reach"] = am.ward_mean(res["reach"], cells_ward, cells_pop, ward_nos).round(3)
+        df[f"{cat}_nearest_m"] = am.ward_mean(res["nearest_m"], cells_ward, cells_pop, ward_nos).round(0)
+        df[f"{cat}_per_10k"] = per_10k.round(4)
+        df[f"{cat}_score"] = robust_score(per_10k, cap).round(2)
+        npz.update({f"{cat}_sup_xy": sup_xy, f"{cat}_sup_s": sup_s,
+                    f"{cat}_access": res["access"], f"{cat}_cap_per_10k": cap})
+        print(f"{cat:16s} {len(sup_xy):6,d} supply points  catchment {am.CATCHMENT_M[cat]:5.0f} m  "
+              f"p95 per 10k={cap:10.3f}  share of points with cut catchment="
+              f"{(res['inside_share'] < 0.999).mean():.2f}")
 
-    # Transport = weighted blend of the two transit sub-scores.
-    df["transport_score"] = (
-        TRANSPORT_WEIGHTS["bus_stops"] * df["bus_stops_score"]
-        + TRANSPORT_WEIGHTS["metro_stations"] * df["metro_stations_score"]
-    ).round(2)
-
-    # Overall accessibility = weighted combination of the four categories.
-    df["accessibility_score"] = (
-        CATEGORY_WEIGHTS["schools"] * df["schools_score"]
-        + CATEGORY_WEIGHTS["hospitals"] * df["hospitals_score"]
-        + CATEGORY_WEIGHTS["parks"] * df["parks_score"]
-        + CATEGORY_WEIGHTS["transport"] * df["transport_score"]
-    ).round(2)
-
-    df = df.sort_values("ward_no").reset_index(drop=True)
+    df = combine(df).sort_values("ward_no").reset_index(drop=True)
     OUT_PATH.parent.mkdir(parents=True, exist_ok=True)
     df.to_csv(OUT_PATH, index=False)
+    np.savez_compressed(am.GRID_PATH, **npz)
 
     s = df["accessibility_score"]
     print(f"\nAccessibility score  min={s.min():.1f}  median={s.median():.1f}  "
           f"mean={s.mean():.1f}  max={s.max():.1f}")
     print("Least served:", df.nsmallest(3, "accessibility_score")[["ward_no", "ward_name", "accessibility_score"]].to_dict("records"))
     print("Best served: ", df.nlargest(3, "accessibility_score")[["ward_no", "ward_name", "accessibility_score"]].to_dict("records"))
-    print(f"\nWrote {len(df)} wards to {OUT_PATH}")
+    print(f"\nWrote {len(df)} wards to {OUT_PATH} and the grid to {am.GRID_PATH}")
 
 
 if __name__ == "__main__":

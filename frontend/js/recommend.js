@@ -7,8 +7,8 @@
 // is visible here) and `API_BASE` (js/config.js).
 
 const RECOMMEND_FACILITY_TYPES = [
-  { key: "schools", label: "Schools", color: "#2563eb" },
-  { key: "hospitals", label: "Hospitals", color: "#dc2626" },
+  { key: "schools", label: "Government schools", color: "#2563eb" },
+  { key: "hospitals", label: "Public health centres", color: "#dc2626" },
   { key: "parks", label: "Parks", color: "#16a34a" },
   { key: "bus_stops", label: "Bus stops", color: "#d97706" },
   { key: "metro_stations", label: "Metro stations", color: "#7c3aed" },
@@ -20,23 +20,8 @@ function recommendFacility(key) {
   return RECOMMEND_FACILITY_TYPES.find((f) => f.key === key);
 }
 
-function formatMetres(m) {
-  if (m == null) return "n/a";
-  return m >= 1000 ? `${(m / 1000).toFixed(2)} km` : `${Math.round(m)} m`;
-}
-
-function placementRationale(facilityType, placement) {
-  const scoreKey = `${facilityType}_score`;
-  const score = placement[scoreKey];
-  return (
-    `Ward ${placement.ward_no}, population ${placement.population.toLocaleString("en-IN")}, ` +
-    `currently scores ${score != null ? score.toFixed(1) : "n/a"}/100 on this category. ` +
-    `Nearest existing facility today: ${formatMetres(placement.distance_before_m)} away. ` +
-    `Placing one here cuts the citywide population-weighted average distance to the nearest ` +
-    `${recommendFacility(facilityType).label.toLowerCase()} from ${formatMetres(placement.citywide_avg_before_m)} ` +
-    `to ${formatMetres(placement.citywide_avg_after_m)}.`
-  );
-}
+// Wording lives in js/plain-language.js, shared with the assistant's
+// recommendation tables so the two never describe a site differently.
 
 function renderRecommendResults(data) {
   recommendMarkers.clearLayers();
@@ -44,11 +29,15 @@ function renderRecommendResults(data) {
   const nonEmpty = data.results.filter((r) => r.placements.length > 0);
 
   if (nonEmpty.length === 0) {
-    resultsEl.innerHTML = `<p class="recommend-status">No placements to recommend for that budget — try requesting at least one facility.</p>`;
+    const all = data.results.flatMap(Plain.recommendationSummary);
+    resultsEl.innerHTML = `<p class="recommend-status">${all.length ? all.join(" ") : "No placements to recommend for that budget — try requesting at least one facility."}</p>`;
     return;
   }
 
-  resultsEl.innerHTML = nonEmpty
+  const basisNote = data.population_basis === "growth"
+    ? `<p class="recommend-results__basis">Leaning toward wards expected to grow (Foresight's scenario).</p>`
+    : "";
+  resultsEl.innerHTML = basisNote + nonEmpty
     .map((result) => {
       const facility = recommendFacility(result.facility_type);
       const rows = result.placements
@@ -56,15 +45,14 @@ function renderRecommendResults(data) {
           (p) => `
             <li class="recommend-results__placement" data-ward="${p.ward_no}">
               <div class="recommend-results__placement-name">#${p.rank} ${p.ward_name}</div>
-              <div class="recommend-results__placement-detail">${placementRationale(result.facility_type, p)}</div>
+              <div class="recommend-results__placement-detail">${Plain.placementText(result.facility_type, p, result)}</div>
             </li>
           `
         )
         .join("");
-      const shortfall =
-        result.placed < result.requested
-          ? `<p class="recommend-results__placement-detail">Only ${result.placed} of ${result.requested} requested — that's every currently-underserved ward for this category.</p>`
-          : "";
+      const summary = Plain.recommendationSummary(result)
+        .map((s) => `<p class="recommend-results__summary">${s}</p>`)
+        .join("");
       return `
         <div class="recommend-results__group">
           <div class="recommend-results__group-heading">
@@ -72,47 +60,34 @@ function renderRecommendResults(data) {
             ${facility.label}
           </div>
           <ul style="list-style:none;margin:0;padding:0;">${rows}</ul>
-          ${shortfall}
+          ${summary}
         </div>
       `;
     })
-    .join("");
+    .join("") + `
+      <details class="method-note recommend-impact">
+        <summary>Impact report: what this plan achieves, and what it would take</summary>
+        ${Plain.impactReport(data.results)}
+      </details>`;
 
   for (const result of nonEmpty) {
     const facility = recommendFacility(result.facility_type);
     result.placements.forEach((p) => {
-      // Ward centroid isn't sent by the API (only distances/metres derived
-      // from it) — look the ward up in scoresByWard's sibling, the loaded
-      // GeoJSON, via the ward layer already on the map, so we don't need a
-      // second lookup source of truth for coordinates.
-      const wardLayerMatch = findWardLayer(p.ward_no);
-      if (!wardLayerMatch) return;
-      const center = wardLayerMatch.getBounds().getCenter();
-      const marker = L.circleMarker(center, {
+      // The API returns the exact recommended site (a cell of the access
+      // grid), not just a ward, so the marker goes where the facility would.
+      const marker = L.circleMarker([p.lat, p.lon], {
         radius: 7,
         color: "#fff",
         weight: 2,
         fillColor: facility.color,
         fillOpacity: 0.9,
       }).bindPopup(
-        `<div class="recommend-marker-popup"><strong>${facility.label} #${p.rank}</strong><br>${p.ward_name}<br>${placementRationale(result.facility_type, p)}</div>`
+        `<div class="recommend-marker-popup"><strong>${facility.label} #${p.rank}: ${p.ward_name}</strong><br>${Plain.placementText(result.facility_type, p, result)}</div>`
       );
       recommendMarkers.addLayer(marker);
     });
   }
   recommendMarkers.addTo(map);
-}
-
-// wardLayer is map.js's L.geoJSON layer group of every ward polygon; walk its
-// sub-layers to find the one for a given ward_no. Cheap enough at 198 wards
-// and avoids map.js having to expose a lookup index it doesn't otherwise need.
-function findWardLayer(wardNo) {
-  let found = null;
-  if (!wardLayer) return null;
-  wardLayer.eachLayer((layer) => {
-    if (layer.feature && layer.feature.properties.WARD_NO === wardNo) found = layer;
-  });
-  return found;
 }
 
 const recommendControl = L.control({ position: "topright" });
@@ -124,7 +99,7 @@ recommendControl.onAdd = function () {
       <span class="recommend-toggle__chevron" aria-hidden="true">▾</span>
     </button>
     <div class="recommend-body">
-      <p class="recommend-status" id="recommend-initial-status">Set a budget per facility type, then get placements ranked by citywide impact.</p>
+      <p class="recommend-status" id="recommend-initial-status">How many of each would you build? Each site goes where it brings the most people within walking distance of one for the first time, and the wards that need one most are listed first.</p>
       ${RECOMMEND_FACILITY_TYPES.map(
         (f) => `
           <div class="recommend-field">
@@ -133,6 +108,10 @@ recommendControl.onAdd = function () {
           </div>
         `
       ).join("")}
+      <label class="recommend-growth">
+        <input type="checkbox" id="recommend-growth">
+        <span>Weight toward wards expected to grow</span>
+      </label>
       <button type="button" class="recommend-submit" id="recommend-submit">Get recommendations</button>
       <button type="button" class="recommend-clear" id="recommend-clear" hidden>Clear recommendations</button>
       <div id="recommend-results" class="recommend-results" hidden></div>
@@ -168,21 +147,14 @@ document.getElementById("recommend-submit").addEventListener("click", async () =
     return;
   }
 
-  if (!wardLayer) {
-    if (existingStatus) {
-      existingStatus.textContent = "Still loading ward data — try again in a moment.";
-      existingStatus.classList.add("recommend-status--error");
-    }
-    return;
-  }
-
+  const populationBasis = document.getElementById("recommend-growth").checked ? "growth" : "current";
   submitBtn.disabled = true;
   submitBtn.textContent = "Calculating…";
   try {
     const res = await fetch(`${API_BASE}/api/recommend`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ budget }),
+      body: JSON.stringify({ budget, population_basis: populationBasis }),
     });
     if (!res.ok) {
       const detail = await res.json().catch(() => ({}));
@@ -213,4 +185,5 @@ document.getElementById("recommend-clear").addEventListener("click", () => {
   RECOMMEND_FACILITY_TYPES.forEach((f) => {
     document.getElementById(`recommend-input-${f.key}`).value = "0";
   });
+  document.getElementById("recommend-growth").checked = false;
 });

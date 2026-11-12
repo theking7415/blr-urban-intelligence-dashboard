@@ -35,49 +35,111 @@ function showMessage(html, isError = false, onRetryClick = null) {
   }
 }
 
-// One ranked row: rank number, name, headline score + bar, and the raw
-// evidence behind it — same "show the evidence" principle as every other
-// score card on the site (ward categories, governance metrics).
+// The API returns every complaint category with a `ranking_status`
+// (scripts/compute_departments.py): "ranked", "not_department" (a catch-all or
+// time-limited category) or "too_few" (not enough complaints to judge). Only
+// "ranked" rows get a rank number; the other two are shown, with the reason,
+// rather than dropped.
+
+const BACKLOG_NORM = "all complaints filed at the same time";
+
+function escapeText(s) {
+  return String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+}
+
+// "Street Light Not Working (293,579), Requirement For New Street Lights (7,086)…"
+// — so a bare department name says what it actually handles.
+function typesPhrase(types) {
+  return types.map((t) => `${escapeText(t.type)} (${formatCount(t.count)})`).join(", ");
+}
+
+// Where the backlog is concentrated. Only worth saying when there IS a backlog
+// (score below 50 = more still open than the norm); for a department that
+// clears almost everything, "most stuck" would point at a handful of strays.
+function stuckLine(dept) {
+  if (dept.backlog.score >= 50 || !dept.stuck_complaint_types.length) return "";
+  const items = dept.stuck_complaint_types
+    .map((t) => `${escapeText(t.type)} — ${formatCount(t.count)} still open (${(t.open_share * 100).toFixed(0)}%)`)
+    .join("; ");
+  return `<li><span class="dept-row__label">Mostly stuck</span> ${items}.</li>`;
+}
+
+// One ranked row: rank, name, headline score + bar, what the department
+// handles, and the evidence behind each scored component. Volume is shown for
+// context but isn't part of the score (see compute_departments.py).
 function departmentRow(dept, rank) {
   const color = colorForAccessibilityScore(dept.department_score);
-  const pct = dept.trend_delta_pct;
-  const direction = pct > 0.5 ? "up" : pct < -0.5 ? "down" : "flat";
-  // Show the raw recent/prior counts alongside the percentage, not just the
-  // percentage alone — a low-volume department can swing from a handful of
-  // complaints to a few hundred and post a four/five-digit percentage change
-  // that reads as absurd without the counts behind it (e.g. "up 92380%" from
-  // 5 complaints to 4624). The score itself is already clipped to +/-50% (see
-  // scripts/compute_departments.py); this is purely about the displayed text.
-  const trendPhrase = direction === "flat"
-    ? `${dept.recent_complaints} complaints in the last 6 months, about the same as the previous 6 (${dept.prior_complaints})`
-    : `${dept.recent_complaints} complaints in the last 6 months vs ${dept.prior_complaints} in the previous 6 —
-       ${direction} ${Math.abs(pct).toFixed(0)}% (${direction === "down" ? "improving" : "more strain"})`;
-
   return `
     <div class="dept-row">
       <span class="dept-row__rank">${rank}</span>
       <div class="dept-row__main">
         <div class="dept-row__head">
-          <span class="dept-row__name">${dept.department}</span>
+          <span class="dept-row__name">${escapeText(dept.department)}</span>
           <span class="dept-row__score">${dept.department_score.toFixed(0)}</span>
         </div>
         <div class="dept-row__bar-track">
           <div class="dept-row__bar-fill" style="width:${dept.department_score}%; background:${color}"></div>
         </div>
-        <p class="dept-row__detail">
-          ${dept.total_complaints.toLocaleString("en-IN")} complaints ·
-          ${(dept.resolution_rate * 100).toFixed(1)}% resolved (resolution score ${dept.resolution_score.toFixed(0)}) ·
-          ${dept.complaint_share_pct.toFixed(1)}% of citywide complaint volume (volume score ${dept.volume_score.toFixed(0)}) ·
-          ${trendPhrase} (trend score ${dept.trend_score.toFixed(0)}).
-        </p>
+        <ul class="dept-row__detail">
+          <li><span class="dept-row__label">Handles</span> ${typesPhrase(dept.top_complaint_types)}.</li>
+          <li><span class="dept-row__label">Unresolved ${dept.backlog.score.toFixed(0)}</span> ${backlogPhrase(dept.backlog, BACKLOG_NORM)}</li>
+          ${stuckLine(dept)}
+          <li><span class="dept-row__label">Complaint trend ${dept.trend.score.toFixed(0)}</span> ${trendPhrase(dept.trend)}</li>
+          <li class="dept-row__context">${formatCount(dept.total_complaints)} complaints in total,
+            ${dept.complaint_share_pct.toFixed(1)}% of all complaints citywide (for context; not part of the score).</li>
+        </ul>
       </div>
     </div>
   `;
 }
 
+// Categories that aren't departments: no score, no rank — just what they are
+// and what happened to the complaints in them.
+function notDepartmentCard(dept) {
+  const b = dept.backlog;
+  const helpdesk = dept.helpdesk_logged_share >= 0.5
+    ? ` ${(dept.helpdesk_logged_share * 100).toFixed(0)}% were logged by the WhatsApp help desk.`
+    : "";
+  return `
+    <div class="dept-callout__item">
+      <p class="dept-callout__name">${escapeText(dept.department)}
+        <span class="dept-callout__count">${formatCount(dept.total_complaints)} complaints</span></p>
+      <p class="dept-callout__text">${escapeText(dept.not_ranked_reason)}${helpdesk}
+        <strong>${formatCount(b.open_complaints)} of ${formatCount(b.eligible_complaints)}</strong> complaints filed
+        more than 3 months ago are still open (${(b.backlog_rate * 100).toFixed(0)}%).</p>
+    </div>
+  `;
+}
+
+function tooFewRow(dept) {
+  const types = dept.top_complaint_types.length ? ` Handles: ${typesPhrase(dept.top_complaint_types)}.` : "";
+  return `<li><strong>${escapeText(dept.department)}</strong> — ${escapeText(dept.not_ranked_reason)}${types}</li>`;
+}
+
 function render(departments) {
-  const rows = departments.map((d, i) => departmentRow(d, i + 1)).join("");
-  content.innerHTML = `<div class="dept-list">${rows}</div>`;
+  const ranked = departments.filter((d) => d.ranking_status === "ranked");
+  const notDept = departments.filter((d) => d.ranking_status === "not_department");
+  const tooFew = departments.filter((d) => d.ranking_status === "too_few");
+
+  const callout = notDept.length ? `
+    <section class="dept-callout">
+      <h2 class="dept-callout__heading">Not department-specific</h2>
+      <p class="dept-callout__intro">These complaint categories aren't a BBMP department, so they aren't ranked.
+        What happened to their complaints is still worth knowing.</p>
+      ${notDept.map(notDepartmentCard).join("")}
+    </section>` : "";
+
+  const tooFewSection = tooFew.length ? `
+    <section class="dept-too-few">
+      <h2 class="dept-too-few__heading">Too few complaints to rank</h2>
+      <ul class="dept-too-few__list">${tooFew.map(tooFewRow).join("")}</ul>
+    </section>` : "";
+
+  content.innerHTML = `
+    ${callout}
+    <div class="dept-list">${ranked.map((d, i) => departmentRow(d, i + 1)).join("")}</div>
+    ${tooFewSection}
+  `;
   legend.innerHTML = buildScoreLegendHTML("Score colour key");
   legend.hidden = false;
 }

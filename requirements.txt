@@ -8,3 +8,4 @@ fastapi
 uvicorn[standard]
 google-genai
 python-dotenv
+rasterio  # offline only: scripts/gridded_population.py (GHSL population grid); the backend never imports it

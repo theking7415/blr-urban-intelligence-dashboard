@@ -113,7 +113,89 @@
   font-size: 0.8rem;
   color: var(--chrome-muted);
   margin: 0;
+  padding: 0;
+  list-style: none;
   line-height: 1.5;
+}
+
+.dept-row__detail li + li {
+  margin-top: 0.3rem;
+}
+
+/* Inline lead-in ("Handles", "Backlog 76") so each evidence line is scannable
+   without turning the row into a table. */
+.dept-row__label {
+  font-weight: 600;
+  color: var(--chrome);
+  margin-right: 0.35rem;
+}
+
+.dept-row__context {
+  font-style: italic;
+}
+
+/* Categories that aren't departments — shown above the ranking as plain facts,
+   with no score or rank, so they can't read as "the worst department". */
+.dept-callout {
+  border: 1px solid var(--ward-stroke);
+  border-left: 4px solid var(--accent);
+  border-radius: 10px;
+  background: var(--panel-bg);
+  padding: 1rem 1.2rem;
+  margin-bottom: 1.5rem;
+}
+
+.dept-callout__heading,
+.dept-too-few__heading {
+  margin: 0 0 0.35rem;
+  font-size: 1rem;
+}
+
+.dept-callout__intro {
+  margin: 0 0 0.75rem;
+  font-size: 0.85rem;
+  color: var(--chrome-muted);
+}
+
+.dept-callout__item + .dept-callout__item {
+  margin-top: 0.75rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--bg);
+}
+
+.dept-callout__name {
+  margin: 0 0 0.2rem;
+  font-weight: 600;
+}
+
+.dept-callout__count {
+  font-weight: 400;
+  font-size: 0.8rem;
+  color: var(--chrome-muted);
+  margin-left: 0.4rem;
+}
+
+.dept-callout__text {
+  margin: 0;
+  font-size: 0.8rem;
+  line-height: 1.5;
+  color: var(--chrome-muted);
+}
+
+.dept-too-few {
+  margin-top: 1.5rem;
+}
+
+.dept-too-few__list {
+  margin: 0;
+  padding-left: 1.1rem;
+  font-size: 0.8rem;
+  line-height: 1.5;
+  color: var(--chrome-muted);
+}
+
+.dept-too-few__list li + li {
+  margin-top: 0.3rem;
 }
 
 @media (max-width: 640px) {

@@ -359,3 +359,12 @@
     gap: 0.75rem;
   }
 }
+
+/* The threshold a flag was judged against: there for anyone checking the
+   call, quieter than the explanation itself. */
+.foresight-flag__basis {
+  display: block;
+  margin-top: 0.25rem;
+  font-size: 0.85em;
+  color: var(--chrome-muted);
+}

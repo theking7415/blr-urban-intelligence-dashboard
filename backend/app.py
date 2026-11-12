@@ -115,7 +115,7 @@ def get_ward_accessibility(ward_no: int) -> dict:
 
 @app.get("/api/governance")
 def get_governance() -> list[dict]:
-    """Per-ward governance scores (overall + resolution/volume/trend) for map colouring.
+    """Per-ward governance scores (overall + backlog/volume/trend) for map colouring.
 
     Only 195 of 198 wards are scored — see backend/data.py load_governance().
     """
@@ -188,6 +188,8 @@ def get_recommend_facility_types() -> list[str]:
 
 class RecommendationRequest(BaseModel):
     budget: dict[str, int]
+    # "current" = 2011 Census; "growth" = weighted toward wards expected to grow.
+    population_basis: str = "current"
 
 
 @app.post("/api/recommend")
@@ -196,7 +198,7 @@ def post_recommend(body: RecommendationRequest) -> dict:
     "hospitals": 2}) — see backend/recommender.py for the placement logic.
     Runs live per request since the budget is an open-ended runtime input."""
     try:
-        return recommender_recommend(body.budget)
+        return recommender_recommend(body.budget, body.population_basis)
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
 

@@ -20,8 +20,8 @@ const AssistantShared = (() => {
   // because that script only loads on map.html, while the assistant (full
   // page + bubble) loads on every page.
   const RECOMMENDATION_FACILITIES = [
-    { key: "schools", label: "Schools", icon: "🏫" },
-    { key: "hospitals", label: "Hospitals", icon: "➕" },
+    { key: "schools", label: "Government schools", icon: "🏫" },
+    { key: "hospitals", label: "Public health centres", icon: "➕" },
     { key: "parks", label: "Parks", icon: "🌳" },
     { key: "bus_stops", label: "Bus stops", icon: "🚌" },
     { key: "metro_stations", label: "Metro stations", icon: "🚇" },
@@ -29,11 +29,6 @@ const AssistantShared = (() => {
 
   function recommendationFacility(key) {
     return RECOMMENDATION_FACILITIES.find((f) => f.key === key);
-  }
-
-  function formatMetres(m) {
-    if (m == null) return "n/a";
-    return m >= 1000 ? `${(m / 1000).toFixed(2)} km` : `${Math.round(m)} m`;
   }
 
   // Icon-per-unit is the point (see CLAUDE.md — "3x hospitals" should read
@@ -50,36 +45,42 @@ const AssistantShared = (() => {
   function renderRecommendationGroup(result) {
     const facility = recommendationFacility(result.facility_type);
     if (!facility) return "";
+    // Columns a resident can read at a glance; the full sentence per site
+    // (same wording as the map planner, js/plain-language.js) is under
+    // "Why these sites". The impact report is shown once per answer, below
+    // all facility types (renderRecommendation).
+    const std = result.standard;
     const rows = result.placements
-      .map((p) => {
-        const scoreKey = `${result.facility_type}_score`;
-        const score = p[scoreKey];
-        return `
+      .map((p) => `
           <tr>
             <td>${p.rank}</td>
             <td>${escapeHTML(p.ward_name || `Ward ${p.ward_no}`)}</td>
-            <td>${score != null ? score.toFixed(1) : "n/a"}</td>
-            <td>${formatMetres(p.distance_before_m)}</td>
+            <td>${Plain.people(p.people_newly_within).replace("about ", "~")}</td>
+            <td>${Plain.distance(p.distance_before_m)}</td>
           </tr>
-        `;
-      })
+        `)
       .join("");
 
-    const note =
-      result.placed < result.requested
-        ? `<p class="assistant-rec__note">Only ${result.placed} of ${result.requested} requested — that's every currently-underserved ward for this category.</p>`
-        : "";
+    const notes = Plain.recommendationSummary(result);
+    const note = notes.map((n) => `<p class="assistant-rec__note">${n}</p>`).join("");
+    const why = result.placements
+      .map((p) => `<p><strong>${p.rank}.</strong> ${Plain.placementText(result.facility_type, p, result)}</p>`)
+      .join("");
+    const details = result.placements.length
+      ? `<details class="method-note"><summary>Why ${result.placements.length === 1 ? "this site" : "these sites"}</summary>${why}</details>`
+      : "";
 
+    const noun = Plain.FACILITY_NOUNS[result.facility_type];
     const table = result.placements.length
       ? `
         <div class="assistant-rec__table-wrap">
           <table class="assistant-rec__table">
-            <thead><tr><th>#</th><th>Ward</th><th>Score</th><th>Nearest today</th></tr></thead>
+            <thead><tr><th>#</th><th>Ward</th><th>People newly within ${Plain.distance(std.radius_m)}</th><th>Nearest ${noun.one} now</th></tr></thead>
             <tbody>${rows}</tbody>
           </table>
         </div>
       `
-      : `<p class="assistant-rec__note">No underserved wards left to place a ${facility.label.toLowerCase().replace(/s$/, "")} into.</p>`;
+      : "";
 
     return `
       <div class="assistant-rec__group">
@@ -89,6 +90,7 @@ const AssistantShared = (() => {
         </div>
         ${table}
         ${note}
+        ${details}
       </div>
     `;
   }
@@ -96,7 +98,11 @@ const AssistantShared = (() => {
   function renderRecommendation(recommendation) {
     if (!recommendation || !recommendation.results) return "";
     const groups = recommendation.results.map(renderRecommendationGroup).join("");
-    return `<div class="assistant-rec">${groups}</div>`;
+    const report = recommendation.results.length
+      ? `<details class="method-note"><summary>Impact report: what this plan achieves, and what it would take</summary>
+           ${Plain.impactReport(recommendation.results)}</details>`
+      : "";
+    return `<div class="assistant-rec">${groups}${report}</div>`;
   }
 
   // The inline quick-form shown when a recommendation-shaped question named
@@ -118,16 +124,26 @@ const AssistantShared = (() => {
     return `
       <div class="assistant-budget-form">
         ${fields}
+        <label class="assistant-budget-form__growth">
+          <input type="checkbox" class="assistant-budget-form__growth-input">
+          <span>Weight toward wards expected to grow</span>
+        </label>
         <button type="button" class="assistant-budget-form__submit">Get recommendations</button>
       </div>
     `;
   }
 
-  function describeBudgetAsQuestion(budget) {
+  // The growth phrase is matched by recommendation_population_basis() in
+  // backend/assistant.py - keep the two in step.
+  function describeBudgetAsQuestion(budget, growth) {
     const parts = Object.entries(budget).map(
-      ([key, n]) => `${n} ${recommendationFacility(key).label.toLowerCase()}`
+      ([key, n]) => {
+        const label = recommendationFacility(key).label.toLowerCase();
+        return `${n} ${n === 1 ? label.replace(/s$/, "") : label}`;
+      }
     );
-    return `Recommend placements for ${parts.join(", ")}.`;
+    const basis = growth ? ", weighted toward wards expected to grow" : "";
+    return `Recommend placements for ${parts.join(", ")}${basis}.`;
   }
 
   // Delegated so one listener per log covers every budget form ever rendered
@@ -145,8 +161,9 @@ const AssistantShared = (() => {
         if (n > 0) budget[input.dataset.facility] = n;
       });
       if (Object.keys(budget).length === 0) return;
+      const growth = form.querySelector(".assistant-budget-form__growth-input")?.checked;
       form.remove();
-      ask(log, describeBudgetAsQuestion(budget));
+      ask(log, describeBudgetAsQuestion(budget, growth));
     });
   }
 

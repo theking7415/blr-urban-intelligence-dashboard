@@ -36,8 +36,32 @@ AMENITY_CATEGORIES = ["schools", "hospitals", "parks", "bus_stops", "metro_stati
 
 @lru_cache
 def load_ward_boundaries() -> dict:
+    """Ward boundaries, with POP_TOTAL corrected to the 2011 Census and
+    AREA_SQ_KM recomputed from geometry.
+
+    The file's own POP_TOTAL (and POP_M/F/SC/ST) are the 2001 Census - see
+    backend/population.py. Every page shows POP_TOTAL as "population", so it is
+    replaced here with the 2011 figure, and the original kept as POP_2001,
+    rather than editing the upstream DataMeet file. POP_M/F/SC/ST are left as
+    they are (2001) - no 2011 ward breakdown is available, and nothing displays them.
+    """
+    from backend.population import ward_population
+
     with open(BOUNDARIES_PATH) as f:
-        return json.load(f)
+        geojson = json.load(f)
+    pops = ward_population()
+    for feature in geojson["features"]:
+        props = feature["properties"]
+        if props.get("WARD_NO") is None:
+            continue
+        p = pops[int(props["WARD_NO"])]
+        props["POP_2001"] = props["POP_TOTAL"]
+        props["POP_TOTAL"] = p["pop_2011"]
+        props["HOUSEHOLDS_2011"] = p["households_2011"]
+        # The file's AREA_SQ_KM is corrupt for ward 164 (34,535 sq km vs a true
+        # 1.24); every page shows it, so use the geometry-computed area.
+        props["AREA_SQ_KM"] = p["area_sq_km"]
+    return geojson
 
 
 @lru_cache
@@ -111,7 +135,11 @@ def load_livability() -> tuple[dict, ...]:
 def load_departments() -> tuple[dict, ...]:
     """Per-department performance rankings from scripts/compute_departments.py
     (one row per BBMP department/`category`, not per ward)."""
-    return _load_typed_csv(DEPARTMENTS_PATH, int_cols=set(), string_cols={"department"})
+    return _load_typed_csv(DEPARTMENTS_PATH, int_cols=set(), string_cols={
+        "department", "ranking_status", "not_ranked_reason",
+        # JSON lists, decoded in backend/scoring.py all_department_scores()
+        "top_complaint_types", "stuck_complaint_types",
+    })
 
 
 @lru_cache

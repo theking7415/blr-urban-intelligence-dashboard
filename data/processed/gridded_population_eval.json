@@ -1,0 +1,260 @@
+{
+  "census_bbmp_2011": 8443675,
+  "ghs_pop_per_residential_m3_distinct_values": [
+    0.00024,
+    0.00036,
+    0.0047,
+    0.0079,
+    0.0097
+  ],
+  "GHSL": {
+    "bbmp_total_2011": 8856903,
+    "T1_raw_ward": {
+      "spearman": -0.009,
+      "median_abs_pct_err": 82.2,
+      "mean_abs_pct_err": 73.9,
+      "share_within_20pct": 0.172,
+      "log_ratio_sd": 1.396
+    },
+    "T1_worst_ratio": {
+      "Banashankari Temple ward (180)": 0.03,
+      "Gurappanapalya (171)": 0.03,
+      "Vijnanapura (51)": 0.03,
+      "Aramane Nagara (35)": 3.69,
+      "Vasanth Nagar (93)": 4.59,
+      "Shantala Nagar (111)": 6.15
+    },
+    "T2_within_AC": {
+      "product": {
+        "spearman": 0.241,
+        "median_abs_pct_err": 36.1,
+        "mean_abs_pct_err": 46.4,
+        "share_within_20pct": 0.298,
+        "log_ratio_sd": 0.7
+      },
+      "baseline_area": {
+        "spearman": 0.333,
+        "median_abs_pct_err": 32.4,
+        "mean_abs_pct_err": 42.5,
+        "share_within_20pct": 0.293,
+        "log_ratio_sd": 0.569
+      },
+      "baseline_cells": {
+        "spearman": 0.33,
+        "median_abs_pct_err": 32.4,
+        "mean_abs_pct_err": 42.8,
+        "share_within_20pct": 0.293,
+        "log_ratio_sd": 0.577
+      },
+      "bootstrap_product_minus_area": {
+        "log_ratio_sd": [
+          -0.032,
+          0.125,
+          0.297
+        ],
+        "median_abs_pct_err": [
+          -6.741,
+          3.066,
+          10.806
+        ]
+      }
+    },
+    "T3_share_of_pop_on": {
+      "water": 0.003,
+      "public_parks": 0.0085,
+      "industrial": 0.0469,
+      "military_airport": 0.0153
+    },
+    "within_ward_cv": 0.81,
+    "cells_with_zero_pop_share": 0.107,
+    "T4_change_2001_2011": {
+      "spearman_vs_census_growth": 0.556,
+      "foresight_proxy_benchmark": 0.74
+    },
+    "bbmp_total_2020": 11921933,
+    "bbmp_total_2025": 13459223,
+    "T1_2025_shares_vs_2011_census": {
+      "spearman": -0.003,
+      "median_abs_pct_err": 83.6,
+      "mean_abs_pct_err": 75.4,
+      "share_within_20pct": 0.192,
+      "log_ratio_sd": 1.533
+    }
+  },
+  "GHSL_residential_volume": {
+    "bbmp_total_2011": 1816788679,
+    "T1_raw_ward": {
+      "spearman": 0.56,
+      "median_abs_pct_err": 34.6,
+      "mean_abs_pct_err": 39.1,
+      "share_within_20pct": 0.283,
+      "log_ratio_sd": 0.518
+    },
+    "T1_worst_ratio": {
+      "Chalavadipalya (138)": 0.24,
+      "Kempapura Agrahara (122)": 0.24,
+      "Nilasandra (116)": 0.26,
+      "Bellanduru (150)": 2.82,
+      "Dodda Nekkundi (85)": 2.84,
+      "Shantala Nagar (111)": 3.04
+    },
+    "T2_within_AC": {
+      "product": {
+        "spearman": 0.49,
+        "median_abs_pct_err": 25.6,
+        "mean_abs_pct_err": 30.7,
+        "share_within_20pct": 0.409,
+        "log_ratio_sd": 0.396
+      },
+      "baseline_area": {
+        "spearman": 0.333,
+        "median_abs_pct_err": 32.4,
+        "mean_abs_pct_err": 42.5,
+        "share_within_20pct": 0.293,
+        "log_ratio_sd": 0.569
+      },
+      "baseline_cells": {
+        "spearman": 0.33,
+        "median_abs_pct_err": 32.4,
+        "mean_abs_pct_err": 42.8,
+        "share_within_20pct": 0.293,
+        "log_ratio_sd": 0.577
+      },
+      "bootstrap_product_minus_area": {
+        "log_ratio_sd": [
+          -0.22,
+          -0.171,
+          -0.121
+        ],
+        "median_abs_pct_err": [
+          -13.881,
+          -6.752,
+          -2.241
+        ]
+      }
+    },
+    "T3_share_of_pop_on": {
+      "water": 0.0032,
+      "public_parks": 0.0083,
+      "industrial": 0.0365,
+      "military_airport": 0.0101
+    },
+    "within_ward_cv": 0.67,
+    "cells_with_zero_pop_share": 0.051
+  },
+  "current_even_spread": {
+    "T3_share_of_pop_on": {
+      "water": 0.0212,
+      "public_parks": 0.0166,
+      "industrial": 0.0482,
+      "military_airport": 0.0321
+    }
+  },
+  "like_for_like_1km": {
+    "WorldPop_1km": {
+      "bbmp_total_2011": 7248957,
+      "T1_raw_ward": {
+        "spearman": -0.059,
+        "median_abs_pct_err": 73.7,
+        "mean_abs_pct_err": 77.6,
+        "share_within_20pct": 0.162,
+        "log_ratio_sd": 1.383
+      },
+      "T2_within_AC": {
+        "spearman": 0.189,
+        "median_abs_pct_err": 38.4,
+        "mean_abs_pct_err": 48.2,
+        "share_within_20pct": 0.268,
+        "log_ratio_sd": 0.68
+      }
+    },
+    "GHSL_at_same_1km": {
+      "bbmp_total_2011": 8851086,
+      "T1_raw_ward": {
+        "spearman": -0.015,
+        "median_abs_pct_err": 75.2,
+        "mean_abs_pct_err": 73.5,
+        "share_within_20pct": 0.192,
+        "log_ratio_sd": 1.356
+      },
+      "T2_within_AC": {
+        "spearman": 0.229,
+        "median_abs_pct_err": 35.4,
+        "mean_abs_pct_err": 47.6,
+        "share_within_20pct": 0.283,
+        "log_ratio_sd": 0.688
+      }
+    },
+    "ResVolume_at_same_1km": {
+      "bbmp_total_2011": 1813524322,
+      "T1_raw_ward": {
+        "spearman": 0.547,
+        "median_abs_pct_err": 36.7,
+        "mean_abs_pct_err": 41.0,
+        "share_within_20pct": 0.303,
+        "log_ratio_sd": 0.54
+      },
+      "T2_within_AC": {
+        "spearman": 0.466,
+        "median_abs_pct_err": 24.5,
+        "mean_abs_pct_err": 31.6,
+        "share_within_20pct": 0.419,
+        "log_ratio_sd": 0.427
+      }
+    },
+    "baseline_area_T2": {
+      "spearman": 0.333,
+      "median_abs_pct_err": 32.4,
+      "mean_abs_pct_err": 42.5,
+      "share_within_20pct": 0.293,
+      "log_ratio_sd": 0.569
+    },
+    "bootstrap": {
+      "GHSL_at_same_1km_minus_WorldPop_1km": {
+        "log_ratio_sd": [
+          -0.036,
+          0.005,
+          0.054
+        ],
+        "median_abs_pct_err": [
+          -5.508,
+          -1.567,
+          3.357
+        ]
+      },
+      "ResVolume_at_same_1km_minus_WorldPop_1km": {
+        "log_ratio_sd": [
+          -0.393,
+          -0.246,
+          -0.135
+        ],
+        "median_abs_pct_err": [
+          -22.537,
+          -13.055,
+          -4.84
+        ]
+      },
+      "WorldPop_1km_minus_area": {
+        "log_ratio_sd": [
+          -0.015,
+          0.103,
+          0.258
+        ],
+        "median_abs_pct_err": [
+          -3.15,
+          5.448,
+          13.812
+        ]
+      }
+    }
+  },
+  "adopted_layer": {
+    "T3_share_of_pop_on": {
+      "water": 0.0062,
+      "public_parks": 0.0113,
+      "industrial": 0.0374,
+      "military_airport": 0.013
+    }
+  },
+  "T1_reference_area_spearman": 0.506
+}

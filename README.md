@@ -27,7 +27,7 @@ The site is built for urban planners, journalists, researchers, NGOs, and any ci
 The map's default view. Every ward gets one headline score out of 100, giving a quick citywide read on how good life is there. It's a simple, clearly-labelled blend of two independently-computed scores underneath:
 
 - **Accessibility Score** — how easy it is to reach schools, hospitals, public transport, and parks, normalised by population so large wards don't win by default
-- **Governance Score** — how well civic services are actually running there, based on five years of public grievance data (2020–2025), including department rankings, resolution rates, and trend analysis over time
+- **Governance Score** — how well civic services are actually running there, based on five years of public grievance data (2020–2025), including department rankings, complaint backlogs, and trend analysis over time
 
 Users can toggle from the blended Livability view into either component on its own — the map never hides the two numbers behind the headline score. Click any ward to see the full breakdown.
 
@@ -35,7 +35,7 @@ Users can toggle from the blended Livability view into either component on its o
 A model that flags which wards are most likely to fall behind on infrastructure over the next few years, based on population growth trends and current service levels. Presented as a risk indicator, not a prediction.
 
 ### 3. Recommendation Engine
-The signature feature. Tell the platform how much you have to spend — *"five schools, two hospitals, three parks, one metro station"* — and it suggests where to place them to maximise the reduction in average travel time citywide. Results are shown on the map with the reasoning behind each choice. This runs on the Accessibility Score's underlying data, not the blended Livability number — see Scoring methodology below for why.
+The signature feature. Tell the platform how much you have to spend — *"five schools, two health centres, three parks, one metro station"* — and it suggests where to place them so the most people end up within walking distance of one. Results are shown on the map with the reasoning behind each choice, plus an impact report on what the plan achieves and what reaching nearly everyone would take. This runs on the Accessibility Score's underlying data, not the blended Livability number — see Scoring methodology below for why.
 
 ### 4. AI Assistant
 A chat interface that explains any ward's scores in plain language, grounded in the platform's real computed metrics rather than guesses.
@@ -83,15 +83,27 @@ The platform is going to be looked at, not just used — so the visual identity 
 |---|---|---|---|
 | BBMP Grievance Data | [OpenCity](https://data.opencity.in/dataset/bbmp-grievances-data) | 2020 – June 2025 | Governance module |
 | Ward Boundaries (GeoJSON) | [DataMeet Municipal Spatial Data](http://projects.datameet.org/Municipal_Spatial_Data/bangalore/) | 198 wards | All map rendering |
-| Schools, hospitals, parks, bus stops | OpenStreetMap via Overpass API | Bengaluru citywide | Accessibility module |
+| Schools | [KGIS school locations via OpenCity](https://data.opencity.in/dataset/bengaluru-schools) (official) | 6,515 schools, Bengaluru Urban district | Accessibility module |
+| Hospitals | OpenStreetMap via Overpass API | Bengaluru citywide | Accessibility module |
+| Parks | OpenStreetMap park polygons (public only, water bodies removed) | Bengaluru citywide | Accessibility module (scored by area) |
+| Bus service | [BMTC GTFS](https://github.com/Vonter/bmtc-gtfs) (unofficial, scraped from the Namma BMTC app) | ~9,900 stops with weekday departures | Accessibility module (scored by departures) |
 | Metro station locations | Namma Metro / OpenStreetMap | All operational stations | Accessibility module |
-| Ward-level population | 2011 Census + growth estimates | 198 wards | Score normalisation, Foresight module |
-| BBMP Ward-wise Public Goods | [OpenCity](https://data.opencity.in/dataset/bbmp-ward-wise-public-goods-data) | 198 wards | Contextual reference for Governance module |
+| Ward-level population | 2011 Census, via [BBMP Ward-wise Public Goods (OpenCity)](https://data.opencity.in/dataset/bbmp-ward-wise-public-goods-data) | 198 wards | Score normalisation, Foresight module |
+| Population within wards | Residential building volume, [GHS-BUILT-V R2023A](https://human-settlement.emergency.copernicus.eu/ghs_buV2023.php) (JRC), 100 m, 2010/2015 blended to 2011 | Tile R8_C26 (all of BBMP) | Where people live inside each ward (ward totals stay the census figure) |
+
+`scripts/fetch_external_data.py` downloads and prepares the official, GTFS, park-area and gridded-population data. Each source replaced an
+earlier one only after testing better against independent official data; the evidence is in CLAUDE.md.
 
 ### Known limitations
 - Grievance data ends June 2025 — roughly a year stale at launch
-- No explicit resolution-time field; resolution patterns inferred from complaint status
-- Population data is 2011 Census with forward-estimated growth (the next Indian Census results are not expected until 2027–28)
+- No explicit resolution-time field, and "Closed" status is self-reported and unverifiable — so Governance measures complaints left open (backlog), not whether closed ones were genuinely fixed
+- Where people live *within* a ward comes from residential building volume (GHSL). Against ward census totals it
+  allocates people between wards clearly better than area does, but its accuracy at the 200 m scale itself can't be
+  checked against any official data. It assumes the same people per cubic metre of housing everywhere, so it likely
+  undercounts dense informal settlements and overcounts spacious housing. GHSL only partly separates out factories and offices, so industrial estates and office parks still get some residents
+- Population data is 2011 Census with forward-estimated growth (the next Indian Census results are not expected until 2027–28). The boundary file's own population field is the 2001 Census, so it is not used for scoring
+- Hospitals still come from OpenStreetMap, which is incomplete: only 38% of BBMP's urban primary health centres appear in it. No official list covers private hospitals
+- Bus frequency comes from an unofficial, community-built GTFS feed
 - All modules use the old 198-ward BBMP structure, not the current GBA 369-ward system
 
 ---
@@ -99,20 +111,36 @@ The platform is going to be looked at, not just used — so the visual identity 
 ## Scoring methodology
 
 ### Accessibility Score (0–100)
-Per ward, per category (Schools, Hospitals, Transport, Parks):
-- Count of facilities within the ward, plus count within reasonable walking/driving distance
-- Normalised against ward population (e.g., schools per 10,000 residents)
-- Combined into a category score with documented weights
-- Overall Accessibility Score is a weighted combination of category scores
+Per ward, per category (Schools, Hospitals, Transport, Parks), measured with **two-step floating catchment
+area (2SFCA)**, the standard accessibility measure in health and urban geography:
+1. Each facility's capacity is shared among everyone within reach of it, nearer people counting more
+   (Gaussian distance decay up to a catchment radius: schools 2 km, hospitals 5 km, parks 1 km,
+   bus stops 800 m, metro 2 km).
+2. Each place where people live adds up its share of every facility within reach. "Places" are a 200 m grid:
+   each ward's 2011 Census total is spread over its cells in proportion to residential building volume
+   (GHS-BUILT-V R2023A, JRC, 100 m, from satellite data), so lakes, parks and empty land get few or no residents.
+   Only the pattern *within* each ward comes from GHSL; ward totals are always the census.
+
+The result is "facilities per 10,000 residents, as seen from where people actually live". It captures both
+crowding (many people sharing one facility) and reach (how far away it is), and ward boundaries don't act
+as walls. Supply is 1 per school, hospital or metro station, weekday departures per bus stop, and hectares
+per park. Each category is scaled 0–100 against the 95th-percentile ward. Transport = 65% bus + 35% metro,
+and the overall score is an equal 25% blend. The same model drives Foresight; the Recommendation Engine instead works to
+walking-distance standards (below), because one more facility barely moves a crowding measure. Method and reasoning: `backend/access_model.py`.
 
 ### Governance Score (0–100)
 Per ward:
 
 | Component | Weight | Description |
 |---|---|---|
-| Resolution Rate | 40% | Percentage of complaints marked resolved within a reasonable window |
+| Complaint Backlog | 40% | Share of complaints still open 90+ days after filing, compared with the citywide norm for the same complaint categories filed at the same time |
 | Complaint Volume (normalised) | 30% | Complaints per 10,000 estimated residents |
-| Trend Direction | 30% | Whether resolution rate is improving or worsening over the past 6 months |
+| Trend Direction | 30% | Year-on-year change in complaint count, relative to the citywide change |
+
+Resolution rate is deliberately **not** scored: about 97% of complaints in every ward are marked closed, closure
+is self-reported by BBMP with boilerplate remarks, and there is no closure date, so a real fix can't be told
+apart from a paper closure. A complaint still open long after filing wasn't even closed on paper, which is the
+one failure this data shows for certain. Full reasoning and validation: `scripts/grievance_metrics.py`.
 
 ### Infrastructure Risk / Foresight (0–100, higher = worse)
 Per ward. The only score here where a high number is bad.
@@ -129,8 +157,9 @@ recomputes the score:
    ward-level population projection exists for Bengaluru.
 2. **Population projection** — growth pressure mapped linearly onto 0–120% growth over a 2011→2035
    horizon. An explicitly documented *scenario*, not a forecast.
-3. **Projected Accessibility Score** — identical facilities, catchments and 0–100 caps as today's
-   published score; only the population denominator changes.
+3. **Projected Accessibility Score** — the same 2SFCA model re-run with each ward's projected
+   population, holding today's facilities and 0–100 caps fixed. Because facilities are shared across
+   ward lines, growth in one ward also crowds the facilities its neighbours rely on.
 4. **Infrastructure Risk** — 60% projected service shortfall (`100 − projected accessibility`) +
    40% service erosion (points of score lost to growth, P95-scaled).
 
@@ -157,11 +186,25 @@ Full formulas and per-component breakdowns live on the `/methodology` page.
 
 This is the flagship feature and the thing that makes the platform more than a dashboard.
 
-**Input.** The user specifies a budget in facilities: *e.g., 5 schools, 2 hospitals, 3 parks, 1 metro station.*
+**Input.** The user specifies a budget in facilities: *e.g., 5 schools, 2 health centres, 3 parks, 1 metro station.*
 
-**Output.** A map showing recommended placements, ranked by how much each placement reduces average distance-to-nearest-facility across the city, with a plain-language explanation for each choice.
+**Objective: people newly within walking distance.** Each facility type has a standard:
 
-**Approach.** For each facility type, candidate locations are restricted to currently underserved wards, based on the Accessibility Score's underlying data (not the blended Livability Score — see Scoring methodology above for why). The engine then evaluates combinations by measuring how much average citywide travel time drops with each proposed placement. This is closer to operations research than machine learning, and that's a feature — the results are interpretable, defensible, and grounded in real geography.
+| Facility | Standard | Where the standard comes from |
+|---|---|---|
+| Government primary schools | within 1 km | Official: Karnataka's Right to Education rules (2012) |
+| Public health centres | within 2 km | Our judgement; India's urban health mission sets only a population norm (one per 50,000) |
+| Public parks | within 500 m | Our judgement; WHO Europe suggests green space within 300 m |
+| Bus stops with regular service (at least a typical stop's weekday buses) | within 500 m | Our judgement |
+| Metro stations | within 1 km | Our judgement |
+
+Schools and health centres are deliberately the *public* ones, from the state's own KGIS registries (1,357 government primary schools; 219 public health centres): what public money builds, and what a family that can't pay fees can use.
+
+**Output.** A map marker at each recommended site, with one plain sentence: how many people it brings within the standard for the first time, how the ward stands on that standard today, and how far the nearest existing facility is. Sites are listed neediest ward first, meaning the ward with the largest share of residents outside the standard today (ties go to the ward with more people outside). Which sites get picked still depends only on how many people they reach. Once per plan, an **impact report**: for each type, how many people are outside the standard today, how many this plan reaches, and how many facilities it would take to reach 95% of them.
+
+**Approach.** A maximal-covering model, solved greedily: each pick goes where it brings the most not-yet-covered people within the standard, so overlapping sites aren't double-counted. Sites are never placed on defence land or airports, or where almost nobody lives. Optionally, placements can be **weighted toward wards expected to grow**, using Foresight's scenario; people counts shown are always the 2011 Census. Distances are straight-line, since there is no road network data.
+
+**Why not the Accessibility Score's crowding measure?** It was tried first. The typical resident can already reach about 131 schools within 2 km, so one new school changed access by about 4% wherever it went, which is true but tells a planner nothing. Walking-distance standards give results people can picture ("26,000 people newly within 1 km of a government primary school") and match the norms the city is held to.
 
 ---
 

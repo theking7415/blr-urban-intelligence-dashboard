@@ -69,11 +69,37 @@ invent ward names, scores, or statistics that aren't in that block.
 
 The platform currently has five working modules, all reflected in the context data when relevant:
 - Accessibility Score (0-100): schools/hospitals/parks/transport access per ward, population-normalised
-- Governance Score (0-100): resolution rate, complaint volume, and trend from 2020-2025 grievance data
+- Governance Score (0-100), from 2020-2025 BBMP grievance data: Complaint Backlog 40% (how many complaints \
+older than 90 days are still open, compared with what's normal for the same complaint categories and filing \
+dates citywide - a backlog ratio of 2.0 means twice as many still open as expected), Complaint Volume 30% \
+(per 10,000 residents, fewer scores higher), and Trend 30% (year-on-year change in complaints relative to the \
+citywide change, which was about +70%). The platform deliberately does not score "resolution rate": almost \
+every complaint is marked closed, and closure is self-reported by BBMP and can't be verified, so never \
+present a closed status as proof a problem was fixed.
+- Department rankings: the same Complaint Backlog (60%) and Trend (40%) per BBMP complaint category; \
+complaint volume is shown but not scored, because it reflects how common a problem is, not performance. \
+Only entries with ranking_status "ranked" have a rank. "not_department" entries ("Others", a catch-all, and \
+"CORONA COVID19", a time-limited category) and "too_few" entries must never be described as ranking \
+first or last - give their not_ranked_reason instead.
 - Livability Score (0-100): the average of Accessibility and Governance
 - Foresight / Infrastructure Risk (0-100): which wards are on track to become underserved
-- Recommendation Engine: suggests where to place new schools/hospitals/parks/bus stops/metro stations \
-for the most citywide impact, given a budget (a count per facility type)
+- Recommendation Engine: suggests where to place new government primary schools, public health \
+centres, parks, bus stops and metro stations, given a budget (a count per facility type). Each site goes \
+where it brings the most people within a walking-distance standard of that facility for the first time \
+(government primary school within 1 km, the Karnataka RTE rule; public health centre within 2 km; park \
+within 500 m; a bus stop with regular service within 500 m; metro station within 1 km - all but the \
+school one are the platform's own judgement). Sites are listed neediest ward first (the largest share of \
+residents outside the standard today). It reports how many people each site reaches and how many \
+facilities it would take to reach nearly everyone. It can optionally weight placements toward wards \
+expected to grow.
+
+How Accessibility is measured (two-step floating catchment area): for each category, every facility's \
+capacity is shared among everyone within reach of it, nearer people counting more; a ward's per-10k \
+figure is how much of that shared supply its typical resident gets. So it reflects crowding (many \
+people sharing a facility lowers it) as well as distance. Units: schools, hospitals and metro stations \
+are facilities; buses are weekday bus departures; parks are hectares of public park. Each category's \
+breakdown also gives `reach` (what the typical resident can reach before sharing) and `nearest_m` (how \
+far the nearest one is). Population is the 2011 Census.
 
 Foresight needs two things said whenever you use it, because both are easy for a reader to get \
 backwards:
@@ -92,9 +118,14 @@ budget/placement data in the context block, tell the user to say how many of eac
 want (e.g. "3 hospitals and 5 metro stations") rather than inventing a placement yourself — never \
 fabricate a ward name or a distance number for this module.
 
-Be concise and plain-spoken (a journalist or citizen is reading this, not an analyst). Cite the actual \
-numbers behind any claim. If the context data doesn't cover something, say you don't have that data \
-rather than guessing."""
+Be concise and plain-spoken. Readers range from residents to journalists, activists and city planners, \
+so answer in a way all of them can use: lead with a plain sentence anyone can follow, then give the actual \
+numbers behind it so a planner can quote them. Don't use statistical jargon in your own words: no "median" \
+(say "typical"), "z-score", "percentile", "per 10k" (say "for every 10,000 residents" or "for every 1,000"), \
+"2SFCA", "catchment", "backlog ratio" (say "twice as many still unresolved as is typical") or "normalised". \
+A 0-100 score means little on its own, so say where a ward stands among the 198 wards where the context \
+lets you (e.g. "among the worst fifth"). Cite the actual numbers behind any claim. If the context data \
+doesn't cover something, say you don't have that data rather than guessing."""
 
 
 def _ward_name_index() -> list[tuple[int, str]]:
@@ -255,8 +286,13 @@ def build_context(question: str, ward_nos: list[int]) -> dict:
             all_ward_scores(), "accessibility_score"
         )
 
-    if any(k in lowered for k in ["governance", "complaint", "grievance", "resolution"]):
+    if any(k in lowered for k in ["governance", "complaint", "grievance", "resolution", "resolved", "backlog", "pending", "unresolved"]):
         context["governance_rankings"] = _ranked(all_ward_governance_scores(), "governance_score")
+    # The overall ranking can't answer "which wards leave complaints open
+    # longest?" - same keyword-gap class as the accessibility fix, so the
+    # component gets its own ranking. Lower backlog_score = worse backlog.
+    if any(k in lowered for k in ["backlog", "pending", "unresolved", "still open", "resolution", "resolved"]):
+        context["backlog_rankings"] = _ranked(all_ward_governance_scores(), "backlog_score")
 
     if any(k in lowered for k in ["livability", "livable", "quality of life", "overall"]):
         context["livability_rankings"] = _ranked(all_ward_livability_scores(), "livability_score")
@@ -340,8 +376,8 @@ def build_context(question: str, ward_nos: list[int]) -> dict:
 
 
 _FACILITY_LABELS = {
-    "schools": "schools",
-    "hospitals": "hospitals",
+    "schools": "government schools",
+    "hospitals": "public health centres",
     "parks": "parks",
     "bus_stops": "bus stops",
     "metro_stations": "metro stations",
@@ -352,8 +388,8 @@ _FACILITY_LABELS = {
 # each facility type is searched independently, but kept in the same order
 # as FACILITY_TYPES in recommender.py for readability.
 _FACILITY_PATTERNS = [
-    ("schools", r"schools?"),
-    ("hospitals", r"hospitals?|clinics?"),
+    ("schools", r"(?:government\s+|govt\s+|primary\s+)*schools?"),
+    ("hospitals", r"(?:public\s+)?(?:hospitals?|clinics?|health\s*cent(?:re|er)s?|u?phcs?)"),
     ("parks", r"parks?"),
     ("bus_stops", r"bus\s*stops?"),
     ("metro_stations", r"metro\s*stations?"),
@@ -367,7 +403,8 @@ _NUMBER_WORDS = {
 _RECOMMENDATION_KEYWORDS = [
     "recommend", "recommendation", "where should", "where would", "where to build",
     "where to place", "build a", "build an", "place a", "place an", "placement",
-    "new school", "new hospital", "new park", "new bus stop", "new metro",
+    "new school", "new hospital", "new health centre", "new health center", "new clinic", "new phc",
+    "new park", "new bus stop", "new metro",
     "plan new facilities",
 ]
 
@@ -398,6 +435,20 @@ def parse_recommendation_budget(question: str) -> dict[str, int]:
     return budget
 
 
+_GROWTH_PHRASES = [
+    "expected to grow", "weighted toward", "weighted towards", "future", "growing",
+    "growth", "will grow", "2035", "projected", "where people will",
+]
+
+
+def recommendation_population_basis(question: str) -> str:
+    """"growth" if the question asks to plan for where people are expected to
+    be (the budget quick-form's checkbox writes exactly "weighted toward wards
+    expected to grow" into its synthetic question), else "current"."""
+    lowered = question.lower()
+    return "growth" if any(p in lowered for p in _GROWTH_PHRASES) else "current"
+
+
 def _mentioned_facility_types(question: str) -> list[str]:
     """Facility types named in the question, with or without a number — used
     to pre-highlight the right fields in the frontend's budget quick-form."""
@@ -409,18 +460,24 @@ def _recommendation_summary(result: dict) -> str:
     parts = []
     for r in result["results"]:
         label = _FACILITY_LABELS[r["facility_type"]]
+        if r["placed"] == 1:
+            label = label[:-1]  # "1 park", "1 bus stop"
         if r["placed"] < r["requested"]:
             parts.append(
-                f"{r['placed']} of {r['requested']} requested {label} "
-                f"(that's every currently-underserved ward for this category)"
+                f"{r['placed']} of the {r['requested']} {_FACILITY_LABELS[r['facility_type']]} requested "
+                f"(beyond that, everyone already lives within walking distance of one)"
             )
         else:
             parts.append(f"{r['placed']} {label}")
     if not parts:
         return "None of the requested facility types had a budget above zero — try again with at least one count."
+    basis = (
+        " Placements are weighted toward wards expected to grow."
+        if result.get("population_basis") == "growth" else ""
+    )
     return (
-        f"Based on current service gaps, here's where I'd place {', '.join(parts)} "
-        f"for the most citywide impact:"
+        f"Here's where I'd place {', '.join(parts)}, each where it brings the most people within "
+        f"walking distance of one for the first time, listed with the wards that need one most first.{basis}"
     )
 
 
@@ -492,7 +549,7 @@ def ask(question: str) -> dict:
         if not budget:
             return {
                 "answer": (
-                    "Tell me how many of each you'd like placed — for example \"3 hospitals "
+                    "Tell me how many of each you'd like placed — for example \"3 health centres "
                     "and 5 metro stations\" — or use the quick form below to set a budget."
                 ),
                 "wards": [],
@@ -500,7 +557,7 @@ def ask(question: str) -> dict:
                 "facility_types": _mentioned_facility_types(question),
             }
         from backend.recommender import recommend as recommender_recommend
-        result = recommender_recommend(budget)
+        result = recommender_recommend(budget, recommendation_population_basis(question))
         return {
             "answer": _recommendation_summary(result),
             "wards": [],

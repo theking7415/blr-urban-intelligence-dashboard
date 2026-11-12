@@ -315,3 +315,36 @@ html, body {
     border-left: 1px solid var(--ward-stroke);
   }
 }
+
+/* Collapsed "how this was worked out" note (see js/plain-language.js): the
+   lead text stays plain for residents; the method and exact figures are one
+   click away for planners and anyone checking the working. */
+.method-note {
+  margin: 0.5rem 0 0;
+  font-size: 0.78rem;
+  line-height: 1.45;
+  color: var(--chrome-muted);
+}
+
+.method-note summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--chrome);
+}
+
+.method-note p {
+  margin: 0.35rem 0 0;
+}
+
+.method-note .impact-report {
+  margin: 0.35rem 0 0;
+  padding-left: 1.1rem;
+}
+
+.method-note .impact-report li {
+  margin: 0.3rem 0;
+}
+
+.impact-report__basis {
+  color: var(--chrome-muted);
+}

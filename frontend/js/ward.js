@@ -27,48 +27,47 @@ function scoreCard(label, score, detail) {
   `;
 }
 
-// One category card: label, headline score with a coloured bar, and the raw
-// counts/rate behind it — nothing about the score is hidden.
+// One category card: where the ward stands among all wards (plain lead),
+// then the everyday figures behind the score next to the typical ward's.
+// Wording lives in js/plain-language.js.
 function renderCategoryCard(cat) {
+  const lead = `<strong>${Plain.standing(cat.wards_better_served, cat.wards_total, cat.wards_worse_served)}</strong>`;
   let detail;
   if (cat.category === "transport") {
     const bus = cat.modes.bus_stops;
     const metro = cat.modes.metro_stations;
-    detail = `${cat.within} within the ward, ${cat.nearby} more nearby (catchment buffer).
-      Bus stops: ${bus.score.toFixed(0)}/100 (${bus.within} within, ${bus.nearby} nearby).
-      Metro stations: ${metro.score.toFixed(0)}/100 (${metro.within} within, ${metro.nearby} nearby).`;
+    detail = `${lead}<br>Buses (${bus.score.toFixed(0)}/100): ${Plain.accessAmounts("bus_stops", bus)}<br>
+      Metro (${metro.score.toFixed(0)}/100): ${Plain.accessAmounts("metro_stations", metro)}`;
   } else {
-    detail = `${cat.within} within the ward, ${cat.nearby} more nearby (catchment buffer) —
-      ${cat.per_10k.toFixed(1)} per 10,000 residents.`;
+    detail = `${lead} ${Plain.accessAmounts(cat.category, cat)}`;
   }
   return scoreCard(cat.label, cat.score, detail);
 }
 
 // Governance's three sub-metrics aren't array-shaped from the API (they're
-// named fields: resolution/volume/trend), so build the same {label, score,
+// named fields: backlog/volume/trend), so build the same {label, score,
 // detail} shape by hand rather than looping like the accessibility categories.
 function governanceMetricCards(governance) {
-  const { resolution, volume, trend } = governance;
-  const scoreable = resolution.total_complaints - resolution.excluded_complaints;
-  const resolutionDetail = `${resolution.resolved_complaints} of ${scoreable} scoreable complaints resolved
-    (${(resolution.resolution_rate * 100).toFixed(1)}%). ${resolution.excluded_complaints} rejected/non-relevant
-    complaints excluded from scoring.`;
+  const { backlog, volume, trend } = governance;
+  const backlogDetail = backlogPhrase(backlog);
 
-  const volumeDetail = `${volume.complaints_per_10k.toFixed(1)} complaints per 10,000 residents in this ward —
-    fewer is better.`;
+  const per1k = (x) => (x / 10).toFixed(0);
+  const volumeLead = volume.complaints_per_10k > volume.typical_complaints_per_10k * 1.15
+    ? "More complaints than the typical ward."
+    : volume.complaints_per_10k < volume.typical_complaints_per_10k * 0.87
+      ? "Fewer complaints than the typical ward."
+      : "About as many complaints as the typical ward.";
+  const volumeDetail = `<strong>${volumeLead}</strong> ${formatCount(volume.total_complaints)} complaints since 2020,
+    or ${per1k(volume.complaints_per_10k)} for every 1,000 residents (typical ward:
+    ${per1k(volume.typical_complaints_per_10k)}). Fewer scores higher, but bear in mind a low count can also
+    mean people here use BBMP's complaint channels less.`;
 
-  const pct = trend.trend_delta_pct;
-  const direction = pct > 0.5 ? "up" : pct < -0.5 ? "down" : "flat";
-  const trendDetail = direction === "flat"
-    ? `${trend.recent_complaints} complaints in the last 6 months, about the same as the previous 6
-       (${trend.prior_complaints}).`
-    : `${trend.recent_complaints} complaints in the last 6 months vs ${trend.prior_complaints} in the previous 6
-       — ${direction} ${Math.abs(pct).toFixed(0)}% (${direction === "down" ? "improving" : "more strain"}).`;
+  const trendDetail = trendPhrase(trend);
 
   return [
-    scoreCard("Resolution rate", resolution.score, resolutionDetail),
+    scoreCard("Complaint backlog", backlog.score, backlogDetail),
     scoreCard("Complaint volume", volume.score, volumeDetail),
-    scoreCard("Trend", trend.score, trendDetail),
+    scoreCard("Complaint trend", trend.score, trendDetail),
   ].join("");
 }
 
@@ -123,8 +122,9 @@ function governanceHero(governance) {
       <div class="score-hero__badge" style="background:${color}">${governance.governance_score.toFixed(0)}</div>
       <div>
         <p class="score-hero__label">Governance Score</p>
-        <p class="score-hero__note">How well BBMP handles complaints from this ward — resolution rate, complaint
-          volume per capita, and the 6-month trend. See the breakdown below.</p>
+        <p class="score-hero__note">How well complaints from this ward get dealt with: how many are still
+          unresolved months later, how many people complain, and whether complaints are rising faster or
+          slower than in the rest of the city. Higher is better. Details below.</p>
       </div>
     </div>
   `;
@@ -159,7 +159,7 @@ function projectionCard(cat) {
       <p class="category-card__detail">
         ${cat.erosion < 0.05
           ? "Essentially unchanged under the projection."
-          : `Loses ${cat.erosion.toFixed(1)} points to population growth alone — same facilities, more people.`}
+          : `Would drop ${cat.erosion < 1.5 ? "about 1 point" : `${cat.erosion.toFixed(0)} points`}: the same facilities shared by more people.`}
       </p>
     </div>
   `;
@@ -207,10 +207,11 @@ function foresightSection(foresight) {
     </div>
 
     <p class="foresight-caveat">
-      A risk indicator, not a prediction. No ward-level population projection exists for Bengaluru, so
-      growth here is a documented scenario built from how much room a ward has left to build in and how
-      far out it sits — not a demographic forecast. It reads the facility and census data only; the
-      Governance Score is deliberately not an input.
+      This is a warning sign, not a forecast. Nobody publishes population projections for individual
+      Bengaluru wards, so growth here is an assumption: wards with more empty land and further from the
+      centre are assumed to grow more, which is how the city actually grew from 2001 to 2011. Trust it
+      for <em>which</em> wards are likely to come under pressure more than for exact population figures.
+      Complaints data plays no part in it.
     </p>
 
     <h3 class="subsection-heading">If the city builds nothing more here</h3>
@@ -254,8 +255,9 @@ function render(wardFeature, accessibility, governance, livability, foresight) {
         <div class="score-hero__badge" style="background:${accColor}">${accessibility.accessibility_score.toFixed(0)}</div>
         <div>
           <p class="score-hero__label">Accessibility Score</p>
-          <p class="score-hero__note">How easy it is to reach schools, hospitals, transport, and parks from this
-            ward, normalised by population.</p>
+          <p class="score-hero__note">How easily people here can reach schools, hospitals, parks and public
+            transport, allowing for how many others share them. 100 means as well served as the best-served
+            wards in Bengaluru. ${Plain.standing(accessibility.wards_better_served, accessibility.wards_total, accessibility.wards_worse_served)}</p>
         </div>
       </div>
       ${governanceHero(governance)}
@@ -269,8 +271,9 @@ function render(wardFeature, accessibility, governance, livability, foresight) {
     ${foresightSection(foresight)}
 
     <div class="modules-note">
-      <strong>Coming in a later phase:</strong> Recommendation Engine placements — where new facilities
-      should go to close the gaps flagged above. See the project README for the full roadmap.
+      <strong>Where should new facilities go?</strong> Use "Plan new facilities" on the
+      <a href="map.html">map</a> to see where new schools, hospitals, parks or transport would help the
+      worst-served residents most.
     </div>
   `;
   // Two keys, because the page now carries two ramps with opposite polarity:

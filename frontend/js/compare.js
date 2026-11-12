@@ -183,9 +183,9 @@ function livabilityRowFor(livA, livB) {
 function governanceRowsFor(govA, govB) {
   return [
     { label: "Governance (overall)", a: govA.governance_score, b: govB.governance_score, headline: true },
-    { label: "Resolution rate", a: govA.resolution.score, b: govB.resolution.score },
+    { label: "Complaint backlog", a: govA.backlog.score, b: govB.backlog.score },
     { label: "Complaint volume", a: govA.volume.score, b: govB.volume.score },
-    { label: "Trend", a: govA.trend.score, b: govB.trend.score },
+    { label: "Complaint trend", a: govA.trend.score, b: govB.trend.score },
   ];
 }
 
@@ -195,8 +195,8 @@ function governanceRowsFor(govA, govB) {
 function foresightRowsFor(foreA, foreB) {
   return [
     { label: "Infrastructure risk", a: foreA.infrastructure_risk, b: foreB.infrastructure_risk, headline: true, ramp: "risk" },
-    { label: "Growth pressure", a: foreA.growth.growth_pressure, b: foreB.growth.growth_pressure, ramp: "risk" },
-    { label: "Service erosion", a: foreA.service.service_erosion_score, b: foreB.service.service_erosion_score, ramp: "risk" },
+    { label: "Expected growth", a: foreA.growth.growth_pressure, b: foreB.growth.growth_pressure, ramp: "risk" },
+    { label: "Strain from growth", a: foreA.service.service_erosion_score, b: foreB.service.service_erosion_score, ramp: "risk" },
   ];
 }
 
@@ -271,11 +271,11 @@ function render(featureA, scoresA, govA, livA, foreA, featureB, scoresB, govB, l
       ${foresightSection}
     </div>
     <p class="compare-page__note">
-      Livability, Accessibility and Governance are 0–100, higher = better served/governed/lived-in.
-      <strong>Foresight's Infrastructure Risk runs the other way</strong> — higher means more at risk,
-      so on those rows the shorter bar is the better-off ward, and they use their own purple colour
-      key. Every score is population-normalised — see each ward's full profile for the underlying
-      facility counts, grievance figures, and what each Foresight flag means.
+      All scores run from 0 to 100. For Livability, Accessibility and Governance, higher is better.
+      <strong>Foresight runs the other way</strong>: higher means more at risk of falling behind as the
+      ward grows, so on those rows the shorter bar is the better-off ward (shown in purple). Scores allow
+      for how many people live in each ward. Each ward's full profile shows the real figures behind every
+      score: distances, how many people share each facility, complaint counts, and what each warning means.
     </p>
   `;
   // Two keys: the page now mixes both ramps, and one key claiming

@@ -1,56 +1,30 @@
 """
 Computes the per-ward Governance Score (0-100) from BBMP grievance data.
 
-Follows the algorithm in README.md § Scoring methodology (Resolution Rate 40%
-/ Complaint Volume 30% / Trend Direction 30%), with the specific, documented
-choices below made to keep the score fair and consistent with how
-scripts/compute_accessibility.py scores Accessibility:
+    Governance = 0.40 x Complaint Backlog + 0.30 x Complaint Volume + 0.30 x Trend
 
-1. Status classification.
-   Status values in the raw data: Closed, Resolved, Long Term Solution
-   (treated as resolved), Registered, In Progress, ReOpen (treated as
-   unresolved/pending), and Rejected, Non Relevant (invalid or duplicate
-   complaints — not a genuine service failure, so excluded from the
-   Resolution Rate denominator entirely rather than counted either way).
+Complaint Backlog and Trend are defined in scripts/grievance_metrics.py
+(shared with compute_departments.py), along with the full reasoning and the
+validation behind them. In short:
 
-2. Ward matching and exclusion.
-   Grievance rows carry `ward_name_matched` (fuzzy-matched to the 198-ward
-   boundary file's WARD_NAME — see data/processed/ward_name_mapping.csv).
-   Rows with no match (`Someshwara`, `Subedarapalya`, and the 2025-only
-   `NON Ward` artifact) are dropped before per-ward aggregation, same as
-   Accessibility — these wards get no Governance row and are excluded from
-   ward-level scoring (still counted in citywide totals via
-   /api/grievances/summary).
+- Complaint Backlog (replaced Resolution Rate, 2026-11-11): how many of the
+  ward's complaints older than 90 days are still open, relative to what's
+  normal citywide for complaints of the same category filed in the same
+  quarter. Score 50 = as expected; +/-25 per halving/doubling.
+- Trend (redefined 2026-11-11): year-on-year change in complaint count,
+  relative to the citywide change. 50 = moving with the city.
 
-3. Complaint Volume direction and scaling.
-   More complaints per capita signals more infrastructure/service strain, so
-   *lower* volume scores higher — inverted from Accessibility's "more is
-   better" facility counts. Scaled with the same P95-percentile robust_score
-   as Accessibility (robust to a handful of high-volume outlier wards), then
-   inverted: volume_score = 100 - robust_score(complaints_per_10k).
+Complaint Volume is unchanged: complaints per 10,000 residents (2011 Census -
+backend/population.py; before 2026-11-11 this was unknowingly the 2001 Census),
+scaled 0-100 against the 95th-percentile ward (same robust_score shape as
+Accessibility), then inverted so fewer complaints per capita scores higher.
 
-4. Trend Direction window.
-   "Past 6 months" (README) = the most recent 6 months of data vs. the
-   preceding 6 months, computed off the dataset's own max date (not
-   hardcoded, so this script keeps working as new data is merged in).
-   Trend is the percent change in complaint *volume* (count, not
-   resolution rate) between those two windows, clipped to +/-50% and
-   linearly mapped to 0-100 with 50 = flat (no change) — fewer complaints
-   recently than before scores higher (improving), more scores lower
-   (worsening), consistent with Complaint Volume's "more complaints =
-   more strain" direction. Wards with zero complaints in either window
-   (no base to compare against) get a neutral 50.
+Ward matching: rows with no `ward_name_matched` (Someshwara, Subedarapalya,
+the 2025-only `NON Ward`) are dropped, so those wards get no Governance row.
+Only 195 of 198 wards are scored - 3 more (Kadu Malleshwar Ward, Shivanagara,
+Atturu) never appear in the grievance data at all.
 
-5. No percentile scaling on Resolution Rate.
-   Unlike Accessibility's unbounded per-10k facility rates, resolution rate
-   is already a bounded 0-1 fraction, so resolution_score is simply
-   resolution_rate * 100 - no percentile capping needed.
-
-6. Category weights (per README): Resolution Rate 40%, Complaint Volume 30%,
-   Trend Direction 30%.
-
-All intermediate values (raw counts, rates, both trend windows) are written
-to the output CSV, not just the headline score, so the score is fully
+All intermediate values are written to the output CSV, so the score is fully
 auditable - nothing is hidden behind the final number.
 
 Output: data/processed/governance_scores.csv (one row per scored ward).
@@ -60,29 +34,27 @@ Run with: .venv/bin/python scripts/compute_governance.py
 from pathlib import Path
 
 import json
+import sys
 
 import numpy as np
 import pandas as pd
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from grievance_metrics import EXCLUDED_STATUSES, backlog_table, trend_table  # noqa: E402
+from backend.population import population  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 BOUNDARIES_PATH = ROOT / "data/boundaries/198wards.geojson"
 GRIEVANCES_PATH = ROOT / "data/processed/grievances_merged.parquet"
 OUT_PATH = ROOT / "data/processed/governance_scores.csv"
 
-RESOLVED_STATUSES = {"Closed", "Resolved", "Long Term Solution"}
-EXCLUDED_STATUSES = {"Rejected", "Non Relevant"}
-
 # Robust-scaling cap for Complaint Volume: rate is normalised against this
-# percentile, not the max — same choice as Accessibility, for the same reason
+# percentile, not the max - same choice as Accessibility, for the same reason
 # (a handful of low-population wards can post extreme per-capita rates).
 P95_CAP = 95
 
-# Trend percent-change in complaint volume beyond this magnitude is treated as
-# maximally improving/worsening (clipped), so one erratic ward can't blow the
-# 0-100 range.
-TREND_CAP_PCT = 50.0
-
-CATEGORY_WEIGHTS = {"resolution": 0.40, "volume": 0.30, "trend": 0.30}
+CATEGORY_WEIGHTS = {"backlog": 0.40, "volume": 0.30, "trend": 0.30}
 
 
 def load_ward_populations() -> pd.DataFrame:
@@ -96,25 +68,16 @@ def load_ward_populations() -> pd.DataFrame:
         rows.append({
             "ward_no": int(props["WARD_NO"]),
             "ward_name": props.get("WARD_NAME"),
-            "population": float(props["POP_TOTAL"]),
+            "population": float(population(int(props["WARD_NO"]))),
         })
     return pd.DataFrame(rows)
-
-
-def resolution_rate(df: pd.DataFrame) -> float:
-    """Resolved / (all - rejected/non-relevant). NaN if nothing left to score."""
-    scoreable = df[~df["status"].isin(EXCLUDED_STATUSES)]
-    if len(scoreable) == 0:
-        return float("nan")
-    resolved = scoreable["status"].isin(RESOLVED_STATUSES).sum()
-    return resolved / len(scoreable)
 
 
 def robust_score(rate: np.ndarray) -> np.ndarray:
     """Scale a per-capita rate to 0-100 against its 95th percentile.
 
     rate 0 -> 0, rate >= p95 -> 100, linear between. Same shape as
-    Accessibility's robust_score — see compute_accessibility.py.
+    Accessibility's robust_score - see compute_accessibility.py.
     """
     cap = np.percentile(rate, P95_CAP)
     if cap <= 0:
@@ -130,66 +93,46 @@ def main() -> None:
     grievances = grievances[grievances["ward_name_matched"].notna()]
     grievances = grievances[grievances["ward_name_matched"] != ""]
 
-    # Trend windows, anchored to the dataset's own most recent date.
-    latest = grievances["grievance_date"].max()
-    recent_start = latest - pd.DateOffset(months=6)
-    prior_start = latest - pd.DateOffset(months=12)
-    recent = grievances[grievances["grievance_date"] > recent_start]
-    prior = grievances[
-        (grievances["grievance_date"] > prior_start)
-        & (grievances["grievance_date"] <= recent_start)
-    ]
+    key = "ward_name_matched"
+    counts = grievances.groupby(key).agg(
+        total_complaints=("status", "size"),
+        excluded_complaints=("status", lambda s: int(s.isin(EXCLUDED_STATUSES).sum())),
+    )
+    backlog, backlog_cutoff = backlog_table(grievances, key, adjust_for_category=True)
+    trend, trend_meta = trend_table(grievances, key)
 
-    records = []
-    for ward_name, group in grievances.groupby("ward_name_matched"):
-        total = len(group)
-        scoreable = group[~group["status"].isin(EXCLUDED_STATUSES)]
-        resolved = scoreable["status"].isin(RESOLVED_STATUSES).sum()
-        rate = resolution_rate(group)
-
-        recent_count = len(recent[recent["ward_name_matched"] == ward_name])
-        prior_count = len(prior[prior["ward_name_matched"] == ward_name])
-        if recent_count == 0 or prior_count == 0:
-            trend_delta_pct = 0.0  # no base to compare against -> treat as flat
-        else:
-            trend_delta_pct = (recent_count - prior_count) / prior_count * 100.0
-
-        records.append({
-            "ward_name": ward_name,
-            "total_complaints": total,
-            "resolved_complaints": int(resolved),
-            "excluded_complaints": int(total - len(scoreable)),
-            "resolution_rate": rate,
-            "recent_complaints": recent_count,
-            "prior_complaints": prior_count,
-            "trend_delta_pct": trend_delta_pct,
-        })
-
-    df = pd.DataFrame(records).merge(wards, on="ward_name", how="inner")
+    df = (
+        counts.join(backlog).join(trend)
+        .rename_axis("ward_name").reset_index()
+        .merge(wards, on="ward_name", how="inner")
+    )
+    df[["recent_complaints", "prior_complaints"]] = df[["recent_complaints", "prior_complaints"]].fillna(0).astype(int)
+    df["trend_score"] = df["trend_score"].fillna(50.0)
 
     df["complaints_per_10k"] = df["total_complaints"] / df["population"] * 10_000
-    df["resolution_score"] = (df["resolution_rate"] * 100.0).round(2)
-    df["volume_score"] = (100.0 - robust_score(df["complaints_per_10k"].to_numpy())).round(2)
-    df["trend_score"] = (
-        50.0 - np.clip(df["trend_delta_pct"], -TREND_CAP_PCT, TREND_CAP_PCT) / TREND_CAP_PCT * 50.0
-    ).round(2)
+    df["volume_score"] = 100.0 - robust_score(df["complaints_per_10k"].to_numpy())
 
     df["governance_score"] = (
-        CATEGORY_WEIGHTS["resolution"] * df["resolution_score"]
+        CATEGORY_WEIGHTS["backlog"] * df["backlog_score"]
         + CATEGORY_WEIGHTS["volume"] * df["volume_score"]
         + CATEGORY_WEIGHTS["trend"] * df["trend_score"]
-    ).round(2)
+    )
 
-    df["resolution_rate"] = df["resolution_rate"].round(4)
-    df["trend_delta_pct"] = df["trend_delta_pct"].round(2)
-    df["complaints_per_10k"] = df["complaints_per_10k"].round(3)
+    for col, nd in {
+        "backlog_rate": 4, "backlog_expected_rate": 4, "backlog_ratio": 3,
+        "complaints_per_10k": 3, "trend_delta_pct": 2, "relative_trend_pct": 2, "trend_city_change_pct": 2,
+        "backlog_score": 2, "volume_score": 2, "trend_score": 2, "governance_score": 2,
+    }.items():
+        df[col] = df[col].round(nd)
 
     df = df[[
         "ward_no", "ward_name", "population",
-        "total_complaints", "resolved_complaints", "excluded_complaints",
-        "resolution_rate", "resolution_score",
+        "total_complaints", "excluded_complaints",
+        "backlog_eligible", "backlog_open", "backlog_rate", "backlog_expected_rate",
+        "backlog_ratio", "backlog_score",
         "complaints_per_10k", "volume_score",
-        "recent_complaints", "prior_complaints", "trend_delta_pct", "trend_score",
+        "recent_complaints", "prior_complaints", "trend_delta_pct", "relative_trend_pct", "trend_city_change_pct",
+        "trend_score",
         "governance_score",
     ]].sort_values("ward_no").reset_index(drop=True)
 
@@ -197,7 +140,12 @@ def main() -> None:
     df.to_csv(OUT_PATH, index=False)
 
     s = df["governance_score"]
-    print(f"Trend windows: recent > {recent_start.date()}, prior {prior_start.date()}-{recent_start.date()}, latest={latest.date()}")
+    print(f"Backlog: complaints filed on or before {backlog_cutoff.date()} (>= 90 days old)")
+    print(f"Trend windows: recent {trend_meta['recent_start'].date()}..{trend_meta['latest'].date()}, "
+          f"prior {trend_meta['prior_start'].date()}..{trend_meta['recent_start'].date()}; "
+          f"citywide change {trend_meta['city_change_pct']:+.1f}%")
+    for c in ["backlog_score", "volume_score", "trend_score"]:
+        print(f"  {c:14s} p5={df[c].quantile(.05):5.1f} median={df[c].median():5.1f} p95={df[c].quantile(.95):5.1f}")
     print(f"Governance score  min={s.min():.1f}  median={s.median():.1f}  "
           f"mean={s.mean():.1f}  max={s.max():.1f}")
     print("Worst governed:", df.nsmallest(3, "governance_score")[["ward_no", "ward_name", "governance_score"]].to_dict("records"))

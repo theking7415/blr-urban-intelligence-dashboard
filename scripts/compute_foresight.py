@@ -61,19 +61,23 @@ THE MODEL
    judgement calls in the model and are the intended place to tune it.
 
 3. Projected Accessibility Score.
-   Same facility counts, same catchment/buffer weighting, same P95 caps as
-   today's published score — only the population denominator changes. Holding
-   the yardstick fixed is the point: the projected score answers "how well
-   served is this ward, by today's standard, once these people arrive, if the
-   city builds nothing?"
+   The same 2SFCA model as today's score (backend/access_model.py), re-run on
+   the same grid and facilities with each cell's population scaled by its
+   ward's projected growth, and scored against today's P95 caps. Holding the
+   yardstick fixed is the point: the projected score answers "how well served
+   is this ward, by today's standard, once these people arrive, if the city
+   builds nothing?" Because 2SFCA shares each facility among everyone within
+   reach, growth in one ward now also crowds the facilities its neighbours
+   rely on - which the old per-ward rescaling couldn't show.
 
-   Everything needed is already in accessibility_scores.csv (the buffer-weighted
-   counts and the per-10k rates), so this makes no second pass over the OSM
-   data and needs no geometry work beyond ward area/centroid. The
-   reconstruction is verified against the published scores on every run
-   (see _check_reconstruction) — if compute_accessibility.py's methodology
-   changes and this script's assumptions go stale, the run fails loudly
-   instead of silently producing a wrong projection.
+   Before projecting, the model is re-run on today's population and checked
+   against the published scores (_check_reconstruction): if
+   compute_accessibility.py's method or data change and this script's inputs
+   go stale, the run fails loudly instead of writing a wrong projection.
+
+   Also writes data/processed/access_grid_growth.npz (projected cell
+   populations and access) for the Recommendation Engine's "weighted toward
+   wards expected to grow" option.
 
 4. Infrastructure Risk (0-100), higher = more at risk.
 
@@ -101,6 +105,7 @@ Output: data/processed/foresight_risk.csv (one row per ward).
 Run with: .venv/bin/python scripts/compute_foresight.py
 """
 import json
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -110,6 +115,10 @@ from shapely.geometry import Point, shape
 from shapely.ops import transform as shp_transform
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from backend import access_model as am  # noqa: E402
+from compute_accessibility import combine, robust_score  # noqa: E402
 BOUNDARIES_PATH = ROOT / "data/boundaries/198wards.geojson"
 ACCESSIBILITY_PATH = ROOT / "data/processed/accessibility_scores.csv"
 OUT_PATH = ROOT / "data/processed/foresight_risk.csv"
@@ -120,14 +129,10 @@ OUT_PATH = ROOT / "data/processed/foresight_risk.csv"
 # re-derived, or worse hardcoded, downstream.
 THRESHOLDS_PATH = ROOT / "data/processed/foresight_thresholds.json"
 
-# --- Constants mirrored from compute_accessibility.py -----------------------
-# These MUST stay in step with that script; _check_reconstruction() fails the
-# run if they drift, rather than letting a wrong projection reach the CSV.
-BUFFER_WEIGHT = 0.5
-P95_CAP = 95
-CATEGORY_WEIGHTS = {"schools": 0.25, "hospitals": 0.25, "parks": 0.25, "transport": 0.25}
-TRANSPORT_WEIGHTS = {"bus_stops": 0.65, "metro_stations": 0.35}
-RAW_CATEGORIES = ["schools", "hospitals", "parks", "bus_stops", "metro_stations"]
+# Scoring constants (weights, P95 scaling) come from compute_accessibility.py
+# itself - imported, not mirrored, so the two can't drift apart.
+P95_CAP = 95  # also used for the erosion cap below
+RAW_CATEGORIES = am.CATEGORIES
 CATEGORIES = ["schools", "hospitals", "parks", "transport"]
 
 # --- Growth Pressure --------------------------------------------------------
@@ -215,61 +220,41 @@ def load_ward_geometry() -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
-def _effective_counts(df: pd.DataFrame, category: str) -> pd.Series:
-    """Buffer-weighted facility count for a category, as compute_accessibility
-    computed it (within + 0.5 * nearby)."""
-    return df[f"{category}_within"] + BUFFER_WEIGHT * df[f"{category}_nearby"]
-
-
-def _score_from_rate(rate: pd.Series, cap: float) -> pd.Series:
-    if cap <= 0:
-        return pd.Series(np.zeros(len(rate)), index=rate.index)
-    return np.clip(rate / cap * 100.0, 0.0, 100.0)
-
-
-def _check_reconstruction(df: pd.DataFrame, caps: dict[str, float]) -> None:
-    """Fail loudly if we can't reproduce the published accessibility scores.
-
-    The projection re-derives each score from the counts + caps rather than
-    scaling the published number, so it inherits compute_accessibility.py's
-    methodology by assumption. This asserts that assumption on every run: if
-    the weights, buffer weight, or scaling there ever change, this raises
-    instead of quietly writing a projection built on the old formula.
-    """
-    tolerance = 0.05  # the CSV rounds per_10k to 3dp and scores to 2dp
-    worst = 0.0
+def _run_model(grid, cells_pop: np.ndarray, ward_nos: np.ndarray, caps: dict[str, float]) -> dict:
+    """Ward per-10k access and scores (today's caps) for one cell population,
+    plus the per-cell access arrays."""
+    out = {}
     for cat in RAW_CATEGORIES:
-        rate = _effective_counts(df, cat) / df["population"] * 10_000
-        rebuilt = _score_from_rate(rate, caps[cat])
-        worst = max(worst, float(np.abs(rebuilt - df[f"{cat}_score"]).max()))
-    transport = sum(TRANSPORT_WEIGHTS[m] * df[f"{m}_score"] for m in TRANSPORT_WEIGHTS)
-    worst = max(worst, float(np.abs(transport - df["transport_score"]).max()))
-    overall = sum(CATEGORY_WEIGHTS[c] * df[f"{c}_score"] for c in CATEGORIES)
-    worst = max(worst, float(np.abs(overall - df["accessibility_score"]).max()))
+        res = am.two_step(grid["cells_xy"], cells_pop, grid[f"{cat}_sup_xy"], grid[f"{cat}_sup_s"],
+                          am.CATCHMENT_M[cat])
+        per_10k = am.ward_mean(res["access"], grid["cells_ward"], cells_pop, ward_nos) * 10_000
+        out[cat] = {"per_10k": per_10k, "score": robust_score(per_10k, caps[cat]), "access": res["access"]}
+    return out
+
+
+def _check_reconstruction(df: pd.DataFrame, today: dict) -> None:
+    """Fail loudly if re-running the model on today's population doesn't
+    reproduce the published accessibility scores - i.e. if the grid file, the
+    CSV and backend/access_model.py have drifted apart (someone changed one
+    and didn't re-run compute_accessibility.py)."""
+    tolerance = 0.05
+    worst = max(float(np.abs(today[c]["score"] - df[f"{c}_score"].to_numpy()).max()) for c in RAW_CATEGORIES)
     if worst > tolerance:
         raise SystemExit(
-            f"Cannot reproduce accessibility_scores.csv from its own counts "
-            f"(max score difference {worst:.3f} > {tolerance}). "
-            f"scripts/compute_accessibility.py's methodology has changed — update the "
-            f"constants mirrored at the top of this script before trusting the projection."
+            f"Re-running the 2SFCA model doesn't reproduce accessibility_scores.csv "
+            f"(max score difference {worst:.3f} > {tolerance}). Re-run "
+            f"scripts/compute_accessibility.py before trusting the projection."
         )
     print(f"Reconstruction check OK (max score difference {worst:.4f}).")
 
 
-def project_accessibility(df: pd.DataFrame, caps: dict[str, float]) -> pd.DataFrame:
+def project_accessibility(df: pd.DataFrame, projected: dict) -> pd.DataFrame:
     """Per-category and overall accessibility under the projected population."""
     out = pd.DataFrame(index=df.index)
     for cat in RAW_CATEGORIES:
-        rate = _effective_counts(df, cat) / df["projected_population"] * 10_000
-        out[f"projected_{cat}_per_10k"] = rate.round(3)
-        out[f"projected_{cat}_score"] = _score_from_rate(rate, caps[cat]).round(2)
-    out["projected_transport_score"] = sum(
-        TRANSPORT_WEIGHTS[m] * out[f"projected_{m}_score"] for m in TRANSPORT_WEIGHTS
-    ).round(2)
-    out["projected_accessibility_score"] = sum(
-        CATEGORY_WEIGHTS[c] * out[f"projected_{c}_score"] for c in CATEGORIES
-    ).round(2)
-    return out
+        out[f"projected_{cat}_per_10k"] = projected[cat]["per_10k"].round(4)
+        out[f"projected_{cat}_score"] = projected[cat]["score"].round(2)
+    return combine(out, prefix="projected_")
 
 
 def build_flags(df: pd.DataFrame) -> tuple[pd.Series, dict]:
@@ -331,10 +316,13 @@ def main() -> None:
         missing = df.loc[df["area_sq_km"].isna(), "ward_no"].tolist()
         raise SystemExit(f"No boundary geometry for ward(s) {missing}")
 
-    # P95 caps, recomputed exactly as compute_accessibility.robust_score does,
-    # off the per-10k rates that script already wrote to the CSV.
-    caps = {cat: float(np.percentile(df[f"{cat}_per_10k"], P95_CAP)) for cat in RAW_CATEGORIES}
-    _check_reconstruction(df, caps)
+    # The grid, facilities and today's P95 caps, exactly as compute_accessibility.py
+    # left them. df rows must be in the grid's ward order for the model output to line up.
+    grid = dict(np.load(am.GRID_PATH))
+    ward_nos = grid["ward_nos"]
+    df = df.set_index("ward_no").loc[ward_nos].reset_index()
+    caps = {cat: float(grid[f"{cat}_cap_per_10k"]) for cat in RAW_CATEGORIES}
+    _check_reconstruction(df, _run_model(grid, grid["cells_pop"], ward_nos, caps))
 
     # --- 1. Growth Pressure ---
     df["population_density"] = (df["population"] / df["area_sq_km"]).round(1)
@@ -360,7 +348,16 @@ def main() -> None:
     ).round().astype(int)
 
     # --- 3. Projected accessibility ---
-    df = pd.concat([df, project_accessibility(df, caps)], axis=1)
+    # Each cell grows with its ward; the model is re-run on that population.
+    growth_by_ward = dict(zip(df["ward_no"], df["projected_population"] / df["population"]))
+    cells_pop_growth = grid["cells_pop"] * np.array([growth_by_ward[w] for w in grid["cells_ward"]])
+    projected = _run_model(grid, cells_pop_growth, ward_nos, caps)
+    df = pd.concat([df, project_accessibility(df, projected)], axis=1)
+    np.savez_compressed(
+        am.GROWTH_GRID_PATH,
+        cells_pop=cells_pop_growth,
+        **{f"{cat}_access": projected[cat]["access"] for cat in RAW_CATEGORIES},
+    )
     df["service_erosion"] = (df["accessibility_score"] - df["projected_accessibility_score"]).round(2)
 
     # --- 4. Infrastructure Risk ---

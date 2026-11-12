@@ -9,9 +9,9 @@ const content = document.getElementById("anomalies-content");
 const legend = document.getElementById("score-legend");
 
 const FLAG_LABELS = {
-  high_volume: "High complaint volume",
-  poor_resolution: "Poor resolution rate",
-  worsening_trend: "Worsening trend",
+  high_volume: "Unusually many complaints",
+  high_backlog: "Many complaints left unresolved",
+  worsening_trend: "Complaints rising fast",
 };
 
 async function fetchWithTimeout(url, timeoutMs = 10000) {
@@ -42,20 +42,31 @@ function showMessage(html, isError = false, onRetryClick = null) {
   }
 }
 
-// Plain-language sentence per flag, using the same raw numbers the CSV
-// carries (nothing about the flag is hidden behind the z-score alone).
+// Plain-language sentence per flag with the real numbers behind it. The
+// statistical distance from typical (a robust z-score) is kept, but labelled
+// and tucked at the end for anyone checking the call.
+function zNote(z) {
+  return `<span class="anomaly-row__z">How unusual: ${Math.abs(z).toFixed(1)} on a scale where 2.5 or more
+    gets flagged.</span>`;
+}
+
 function flagDetail(ward, flag) {
   if (flag === "high_volume") {
-    return `${ward.complaints_per_10k.toFixed(0)} complaints per 10,000 residents
-      (z = ${ward.complaints_per_10k_zscore.toFixed(2)}) — well above the citywide norm.`;
+    const times = ward.complaints_per_10k / ward.typical_complaints_per_10k;
+    return `About ${times.toFixed(1)} times as many complaints per person as the typical ward:
+      ${(ward.complaints_per_10k / 10).toFixed(0)} for every 1,000 residents since 2020, against
+      ${(ward.typical_complaints_per_10k / 10).toFixed(0)}. ${zNote(ward.complaints_per_10k_zscore)}`;
   }
-  if (flag === "poor_resolution") {
-    return `${(ward.resolution_rate * 100).toFixed(1)}% resolution rate
-      (z = ${ward.resolution_rate_zscore.toFixed(2)}) — well below the citywide norm.`;
+  if (flag === "high_backlog") {
+    return `${backlogPhrase({
+      open_complaints: ward.backlog_open,
+      eligible_complaints: ward.backlog_eligible,
+      backlog_rate: ward.backlog_rate,
+      expected_rate: ward.backlog_expected_rate,
+      ratio: ward.backlog_ratio,
+    })} ${zNote(ward.backlog_zscore)}`;
   }
-  return `Complaint volume changed ${ward.trend_delta_pct >= 0 ? "up" : "down"}
-    ${Math.abs(ward.trend_delta_pct).toFixed(0)}% over the last 6 months
-    (z = ${ward.trend_delta_pct_zscore.toFixed(2)}) — a sharper swing than almost every other ward.`;
+  return `${trendPhrase(ward)} ${zNote(ward.trend_zscore)}`;
 }
 
 function anomalyRow(ward) {
@@ -72,7 +83,7 @@ function anomalyRow(ward) {
         <div class="anomaly-row__head">
           <a class="anomaly-row__ward" href="ward.html?ward=${ward.ward_no}">${ward.ward_name}</a>
           <span class="anomaly-row__wardno">Ward ${ward.ward_no}</span>
-          <span class="anomaly-row__severity">severity ${ward.severity.toFixed(1)}</span>
+          <span class="anomaly-row__severity">Governance score ${ward.governance_score.toFixed(0)}/100</span>
         </div>
         <div class="anomaly-row__flags">${flagPills}</div>
         <ul class="anomaly-row__detail">${flagDetails}</ul>

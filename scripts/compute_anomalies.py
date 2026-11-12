@@ -1,36 +1,42 @@
 """
 Flags wards whose governance metrics are statistical outliers relative to
-their peers, for the /anomalies page (README § Website structure — "Currently
+their peers, for the /anomalies page (README § Website structure - "Currently
 flagged governance anomalies").
 
-Runs entirely off data/processed/governance_scores.csv (already computed by
-scripts/compute_governance.py) rather than re-reading the raw grievance
-parquet - every input this needs (per-10k complaint rate, resolution rate,
-trend delta) is already sitting in that CSV, so there's no reason to re-derive
-it here. Anomaly detection is deliberately a downstream, read-only pass over
-governance's own output.
+Runs entirely off data/processed/governance_scores.csv (computed by
+scripts/compute_governance.py) - a downstream, read-only pass, no raw-data
+re-read.
 
-Method: a plain z-score per metric across the 195 governed wards
-(z = (x - citywide_mean) / citywide_std). A ward is flagged if any one metric
-crosses |z| > Z_THRESHOLD (2.0 - roughly the top/bottom ~2.5% under a normal
-approximation; this is a real-world grievance dataset, not a normal
-distribution, so treat the threshold as "notably unusual", not a formal
-p-value). Three independent checks, each one-directional (only the "bad"
-side triggers a flag - a ward with an unusually low complaint volume or an
-unusually improving trend isn't an anomaly to chase, it's what everyone
-wants):
+Method (revised 2026-11-11): a *robust* z-score per metric,
 
-- high_volume       complaints_per_10k z-score > Z_THRESHOLD (unusual strain)
-- poor_resolution    resolution_rate z-score < -Z_THRESHOLD (unusually bad)
-- worsening_trend    trend_delta_pct z-score > Z_THRESHOLD (sharp recent
-                     complaint surge - see compute_governance.py for why
-                     trend is measured as volume change, not rate change)
+    z = 0.6745 x (x - median) / MAD          (MAD = median absolute deviation)
 
-A ward can trigger more than one flag. `severity` is the largest of its
-triggered |z|-scores, and the output is sorted by severity descending so the
-most anomalous wards surface first. Only flagged wards are written out - this
-file is a worklist, not a per-ward score like accessibility/governance/
-livability, so an unflagged ward simply has no row (not a hidden zero).
+i.e. distance from the typical ward in units that a few extreme wards can't
+inflate. The previous plain z-score ((x - mean) / std) assumed a bell curve:
+heavy tails (trend percentages in particular explode for wards with few prior
+complaints) dragged the mean and standard deviation around, and 32 of 195
+wards were flagged where a normal distribution would give roughly 13.
+
+Each metric is put on a log scale first, so "twice as much" and "half as
+much" are equal-sized departures and the tails are tamed:
+
+- high_volume      log(complaints_per_10k)                z > Z_THRESHOLD
+- high_backlog     log2(backlog_ratio)                    z > Z_THRESHOLD
+                   (replaced poor_resolution along with Governance's
+                   Resolution Rate - see scripts/grievance_metrics.py)
+- worsening_trend  log(1 + relative_trend_pct / 100)      z > Z_THRESHOLD
+                   (complaints growing much faster than the city's own
+                   year-on-year growth)
+
+Each check is one-directional: only the bad side triggers. Z_THRESHOLD = 2.5
+was chosen by looking at the result, not from a table: on the log-scaled data
+3.5 (the usual cutoff for robust z) flags 3 wards - too few for a worklist -
+2.0 flags 31, and 2.5 flags 17 across all three checks. Treat it as "notably
+unusual", not a significance test.
+
+A ward can trigger more than one flag. `severity` is its largest triggered z,
+and output is sorted most-severe first. Only flagged wards are written - this
+is a worklist, so an unflagged ward has no row rather than a hidden zero.
 
 Output: data/processed/anomalies.csv (one row per flagged ward).
 
@@ -45,65 +51,53 @@ ROOT = Path(__file__).resolve().parent.parent
 GOVERNANCE_PATH = ROOT / "data/processed/governance_scores.csv"
 OUT_PATH = ROOT / "data/processed/anomalies.csv"
 
-Z_THRESHOLD = 2.0
+Z_THRESHOLD = 2.5
+
+# flag name -> (z-score column written to the CSV, transform of the governance row)
+CHECKS = {
+    "high_volume": ("complaints_per_10k_zscore", lambda df: np.log(df["complaints_per_10k"])),
+    "high_backlog": ("backlog_zscore", lambda df: np.log2(df["backlog_ratio"])),
+    "worsening_trend": ("trend_zscore", lambda df: np.log1p(df["relative_trend_pct"] / 100.0)),
+}
 
 
-def zscore(series: pd.Series) -> pd.Series:
-    return (series - series.mean()) / series.std(ddof=0)
+def robust_zscore(series: pd.Series) -> pd.Series:
+    median = series.median()
+    mad = (series - median).abs().median()
+    return 0.6745 * (series - median) / mad
 
 
 def main() -> None:
     df = pd.read_csv(GOVERNANCE_PATH)
 
-    df["complaints_per_10k_zscore"] = zscore(df["complaints_per_10k"])
-    df["resolution_rate_zscore"] = zscore(df["resolution_rate"])
-    df["trend_delta_pct_zscore"] = zscore(df["trend_delta_pct"])
+    for zcol, transform in CHECKS.values():
+        df[zcol] = robust_zscore(transform(df))
 
-    high_volume = df["complaints_per_10k_zscore"] > Z_THRESHOLD
-    poor_resolution = df["resolution_rate_zscore"] < -Z_THRESHOLD
-    worsening_trend = df["trend_delta_pct_zscore"] > Z_THRESHOLD
-    flagged = high_volume | poor_resolution | worsening_trend
-
-    def flags_for(row) -> str:
-        reasons = []
-        if row["complaints_per_10k_zscore"] > Z_THRESHOLD:
-            reasons.append("high_volume")
-        if row["resolution_rate_zscore"] < -Z_THRESHOLD:
-            reasons.append("poor_resolution")
-        if row["trend_delta_pct_zscore"] > Z_THRESHOLD:
-            reasons.append("worsening_trend")
-        return ";".join(reasons)
-
-    def severity_for(row) -> float:
-        candidates = [
-            abs(row["complaints_per_10k_zscore"]) if row["complaints_per_10k_zscore"] > Z_THRESHOLD else 0.0,
-            abs(row["resolution_rate_zscore"]) if row["resolution_rate_zscore"] < -Z_THRESHOLD else 0.0,
-            abs(row["trend_delta_pct_zscore"]) if row["trend_delta_pct_zscore"] > Z_THRESHOLD else 0.0,
-        ]
-        return max(candidates)
+    triggered = pd.DataFrame({flag: df[zcol] > Z_THRESHOLD for flag, (zcol, _) in CHECKS.items()})
+    flagged = triggered.any(axis=1)
 
     out = df[flagged].copy()
-    out["flags"] = out.apply(flags_for, axis=1)
-    out["severity"] = out.apply(severity_for, axis=1)
+    out["flags"] = triggered[flagged].apply(lambda row: ";".join(f for f, hit in row.items() if hit), axis=1)
+    out["severity"] = pd.concat(
+        [out[zcol].where(triggered.loc[flagged, flag], 0.0) for flag, (zcol, _) in CHECKS.items()], axis=1
+    ).max(axis=1)
 
-    for col in ["complaints_per_10k_zscore", "resolution_rate_zscore", "trend_delta_pct_zscore", "severity"]:
+    for col in ["complaints_per_10k_zscore", "backlog_zscore", "trend_zscore", "severity"]:
         out[col] = out[col].round(2)
 
     out = out[[
         "ward_no", "ward_name", "population",
         "complaints_per_10k", "complaints_per_10k_zscore",
-        "resolution_rate", "resolution_rate_zscore",
-        "trend_delta_pct", "trend_delta_pct_zscore",
+        "backlog_open", "backlog_eligible", "backlog_rate", "backlog_expected_rate", "backlog_ratio", "backlog_zscore",
+        "recent_complaints", "prior_complaints", "trend_delta_pct", "relative_trend_pct", "trend_city_change_pct",
+        "trend_zscore",
         "governance_score", "flags", "severity",
     ]].sort_values("severity", ascending=False).reset_index(drop=True)
 
     OUT_PATH.parent.mkdir(parents=True, exist_ok=True)
     out.to_csv(OUT_PATH, index=False)
 
-    print(f"Citywide (n={len(df)}): complaints_per_10k mean={df['complaints_per_10k'].mean():.1f} std={df['complaints_per_10k'].std():.1f}; "
-          f"resolution_rate mean={df['resolution_rate'].mean():.3f} std={df['resolution_rate'].std():.3f}; "
-          f"trend_delta_pct mean={df['trend_delta_pct'].mean():.1f} std={df['trend_delta_pct'].std():.1f}")
-    print(f"Flagged {len(out)} of {len(df)} wards (|z| > {Z_THRESHOLD}):")
+    print(f"Flagged {len(out)} of {len(df)} wards (robust z > {Z_THRESHOLD}):")
     print(out[["ward_no", "ward_name", "flags", "severity"]].to_string(index=False))
     print(f"\nWrote {len(out)} anomalies to {OUT_PATH}")
 

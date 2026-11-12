@@ -1,31 +1,31 @@
 {
-  "growth_pressure_p80": 69.73,
-  "service_erosion_p80": 22.41,
-  "projected_accessibility_p20": 18.77,
-  "current_accessibility_median": 41.02,
-  "projected_accessibility_median": 28.09,
+  "growth_pressure_p80": 70.52,
+  "service_erosion_p80": 21.34,
+  "projected_accessibility_p20": 27.25,
+  "current_accessibility_median": 47.7,
+  "projected_accessibility_median": 32.37,
   "category_projected_p20": {
-    "schools": 10.48,
-    "hospitals": 22.75,
-    "parks": 11.35,
-    "transport": 15.27
+    "schools": 37.43,
+    "hospitals": 32.17,
+    "parks": 5.64,
+    "transport": 11.75
   },
   "counts": {
     "rapid_growth": 40,
     "steep_erosion": 40,
     "projected_shortfall": 40,
-    "slips_behind": 16,
-    "schools_shortfall": 7,
-    "hospitals_shortfall": 33,
-    "parks_shortfall": 5,
-    "transport_shortfall": 12
+    "slips_behind": 22,
+    "schools_shortfall": 40,
+    "hospitals_shortfall": 40,
+    "parks_shortfall": 0,
+    "transport_shortfall": 6
   },
   "scenario": {
     "horizon": "2011 census \u2192 2035",
     "growth_pct_min": 0.0,
     "growth_pct_max": 120.0,
-    "citywide_population": 5840155,
-    "citywide_projected_population": 8427165,
-    "citywide_growth_pct": 44.3
+    "citywide_population": 8443675,
+    "citywide_projected_population": 13161515,
+    "citywide_growth_pct": 55.9
   }
 }

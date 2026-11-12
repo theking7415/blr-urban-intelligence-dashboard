@@ -131,7 +131,7 @@
   border-color: var(--accent);
 }
 
-.anomaly-flag--poor_resolution {
+.anomaly-flag--high_backlog {
   color: var(--accent);
   border-color: var(--accent);
   opacity: 0.85;
@@ -164,4 +164,11 @@
   .anomaly-row__severity {
     margin-left: 0;
   }
+}
+
+.anomaly-row__z {
+  display: block;
+  margin-top: 0.2rem;
+  font-size: 0.85em;
+  color: var(--chrome-muted);
 }
