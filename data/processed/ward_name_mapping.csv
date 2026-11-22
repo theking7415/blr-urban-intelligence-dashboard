@@ -1,3 +1,200 @@
-version https://git-lfs.github.com/spec/v1
-oid sha256:45f2b0cda88381a6212cbd9a0d0ae6efe7dabb69092e46db1ac1e102d63f63a3
-size 7957
+csv_ward_name,matched_geojson_ward,similarity,status
+NON Ward,,,excluded
+Hoodi,Hudi,0.667,confirmed
+Someshwara,,,unmatched
+H.M.T,HMT Ward,0.75,confirmed
+Hagadooru,Hagadur,0.75,confirmed
+Subedarapalya,,,unmatched
+Ulsoor,Halsoor,0.769,confirmed
+Rajamahal,Rajamahal Guttahalli,,confirmed
+Gali Anjaneya Swamy Temple Ward,Gali Anjenaya Temple ward,0.783,confirmed
+Yadiyuru,Yediyur,0.8,confirmed
+Shankaramata,Shankar Matt,0.833,confirmed
+Banaswadi,Banasavadi,0.842,confirmed
+Visvesvarapuram,Vishveshwara Puram,0.848,confirmed
+Neelasandra,Nilasandra,0.857,fuzzy
+Jagajeevanram Nagar,Jagajivanaramnagar,0.865,fuzzy
+Moodalapalya,Mudalapalya,0.87,fuzzy
+Kavalbyrasandra,Kaval Bairasandra,0.875,fuzzy
+Madiwala,Madivala,0.875,fuzzy
+Mathikere,Mattikere,0.889,fuzzy
+Sri Rammandira,Sriramamandir,0.889,fuzzy
+Vrushabhavati Nagar,Vrisabhavathi Nagar,0.895,fuzzy
+Garudacharpalya,Garudachar Playa,0.903,fuzzy
+Newthippasandra,New Tippasandara,0.903,fuzzy
+Sudduguntepalya,Suddagunte Palya,0.903,fuzzy
+Bagalagunte,Bagalakunte,0.909,fuzzy
+Marathalli,Marathahalli,0.909,fuzzy
+Shettyhalli,Shettihalli,0.909,fuzzy
+Vijay Nagar,Vijayanagar,0.909,fuzzy
+Kottigepalya,Kottegepalya,0.917,fuzzy
+Sagayapuram,Sagayarapuram,0.917,fuzzy
+Shiva Nagar,Shivaji Nagar,0.917,fuzzy
+Sudam Nagar,Sudham Nagara,0.917,fuzzy
+Ganeshmandira Ward,Ganesh Mandir ward,0.923,fuzzy
+Hebbal,Hebbala,0.923,fuzzy
+Jakkur,Jakkuru,0.923,fuzzy
+Nayandanahalli,Nayandahalli,0.923,fuzzy
+Vignana Nagar,Vijnana Nagar,0.923,fuzzy
+Yelahanka old Satellite Town,Yelahanka Satellite Town,0.923,fuzzy
+Gayathri Nagar,Gayithri Nagar,0.929,fuzzy
+Varthur,Varthuru,0.933,fuzzy
+Mahalakshmipuram,Mahalakshimpuram,0.938,fuzzy
+Binnipet,Binnipete,0.941,fuzzy
+Chikpete,Chickpete,0.941,fuzzy
+Govindraja Nagara,Govindaraja Nagar,0.941,fuzzy
+Jayangar,Jayanagar,0.941,fuzzy
+Sri Nagar,Srinagar,0.941,fuzzy
+Anjanapur,Anjanapura,0.947,fuzzy
+Bellandur,Bellanduru,0.947,fuzzy
+Cottonpet,Cottonpete,0.947,fuzzy
+Giri Nagar,Girinagar,0.947,fuzzy
+Bilekahalli,Bilekhalli,0.952,fuzzy
+Chamrajpet,Chamrajapet,0.952,fuzzy
+Konanakunte,Konankunte,0.952,fuzzy
+Vidyapeetha,Vidyapeeta ward,0.952,fuzzy
+Vijanapura,Vijnanapura,0.952,fuzzy
+Chowdeshwari Ward,Chowdeswari Ward,0.957,fuzzy
+Dr.Rajkumar Ward,Dr. Raj Kumar Ward,0.957,fuzzy
+Gandhi Nagar,Gandhinagar,0.957,fuzzy
+Malleshwaram,Malleswaram,0.957,fuzzy
+Vasanthapura,Vasanthpura,0.957,fuzzy
+Sanjay Nagar,Sanjaya Nagar,0.96,fuzzy
+Yeshwanthpur,Yeshwanthpura,0.96,fuzzy
+Aramane Nagar,Aramane Nagara,0.963,fuzzy
+Chikkalasandra,Chikkalsandra,0.963,fuzzy
+Doddanekkundi,Dodda Nekkundi,0.963,fuzzy
+Jnanabharathi Ward,Jnana Bharathi ward,0.963,fuzzy
+Lingarajapuram,Lingarajapura,0.963,fuzzy
+Yelachenahalli,Yelchenahalli,0.963,fuzzy
+Maruthi Mandira Ward,Maruthi Mandir ward,0.966,fuzzy
+Pulikeshi Nagar,Pulikeshinagar,0.966,fuzzy
+Shanthala Nagar,Shantala Nagar,0.966,fuzzy
+Hanumantha Nagar,Hanumanth Nagar,0.968,fuzzy
+Kacharakanahalli,Kacharkanahalli,0.968,fuzzy
+Rajagopala Nagar,Rajagopal Nagar,0.968,fuzzy
+Dodda Bidarkallu,Dodda Bidarakallu,0.97,fuzzy
+Doddabommasandra,Dodda Bommasandra,0.97,fuzzy
+Hombegowda Nagar,Hombegowda Nagara,0.97,fuzzy
+Dattathreya Temple,Dattatreya Temple,0.971,fuzzy
+Lakshmidevi Nagar,Lakshmi Devi Nagar,0.971,fuzzy
+Devarajeevanahalli,Devara Jeevanahalli,0.973,fuzzy
+Vishwanathnagenahalli,Vishwanath Nagenahalli,0.977,fuzzy
+Dharmarayaswamy Temple Ward,Dharmaraya Swamy Temple,0.978,fuzzy
+Shakthiganapathi Nagar,Shakthi Ganapathi Nagar,0.978,fuzzy
+A.Narayanapura,A Narayanapura,1.0,normalized_exact
+Adugodi,Adugodi,1.0,exact
+Agaram,Agaram,1.0,exact
+Agrahara Dasarahalli,Agrahara Dasarahalli,1.0,exact
+Arakere,Arakere,1.0,exact
+Attiguppe,Attiguppe,1.0,exact
+Azad Nagar,Azad Nagar,1.0,exact
+BTM Layout,BTM Layout,1.0,exact
+Banashankari Temple Ward,Banashankari Temple ward,1.0,normalized_exact
+Bapuji Nagar,Bapuji Nagar,1.0,exact
+Basavanagudi,Basavanagudi,1.0,exact
+Basavanapura,Basavanapura,1.0,exact
+Basaveshwara Nagar,Basaveshwara Nagar,1.0,exact
+Begur,Begur,1.0,exact
+Benniganahalli,Benniganahalli,1.0,exact
+Bharathi Nagar,Bharathi Nagar,1.0,exact
+Bommanahalli,Bommanahalli,1.0,exact
+Byatarayanapura,Byatarayanapura,1.0,exact
+Byrasandra,Byrasandra,1.0,exact
+C.V.Raman Nagar,C V Raman Nagar,1.0,normalized_exact
+Chalavadipalya,Chalavadipalya,1.0,exact
+Chokkasandra,Chokkasandra,1.0,exact
+Dayananda Nagar,Dayananda Nagar,1.0,exact
+Deepanjali Nagar,Deepanjali Nagar,1.0,exact
+Devasandra,Devasandra,1.0,exact
+Domlur,Domlur,1.0,exact
+Ejipura,Ejipura,1.0,exact
+Ganga Nagar,Ganga Nagar,1.0,exact
+Gangenahalli,Gangenahalli,1.0,exact
+Gottigere,Gottigere,1.0,exact
+Gurappanapalya,Gurappanapalya,1.0,exact
+HAL Airport,HAL Airport,1.0,exact
+HBR Layout,HBR Layout,1.0,exact
+HSR Layout,HSR Layout,1.0,exact
+Hampi Nagar,Hampi Nagar,1.0,exact
+Hegganahalli,Hegganahalli,1.0,exact
+Hemmigepura,Hemmigepura,1.0,exact
+Herohalli,Herohalli,1.0,exact
+Hongasandra,Hongasandra,1.0,exact
+Horamavu,Horamavu,1.0,exact
+Hosahalli,Hosahalli,1.0,exact
+Hosakerehalli,Hosakerehalli,1.0,exact
+Hoysala Nagar,Hoysala Nagar,1.0,exact
+J.P.Nagar,J P Nagar,1.0,normalized_exact
+J.P.Park,J P Park,1.0,normalized_exact
+Jakkasandra,Jakkasandra,1.0,exact
+Jalahalli,Jalahalli,1.0,exact
+Jaraganahalli,Jaraganahalli,1.0,exact
+Jayachamarajendra Nagar,Jayachamarajendra Nagar,1.0,exact
+Jayamahal,Jayamahal,1.0,exact
+Jayanagar East,Jayanagar East,1.0,exact
+Jeevanbhima Nagar,Jeevanbhima Nagar,1.0,exact
+Jogupalya,Jogupalya,1.0,exact
+K.R.Market,K R Market,1.0,normalized_exact
+K.R.Puram,K R Puram,1.0,normalized_exact
+Kadugodi,Kadugodi,1.0,exact
+Kadugondanahalli,Kadugondanahalli,1.0,exact
+Kamakshipalya,Kamakshipalya,1.0,exact
+Kammanahalli,Kammanahalli,1.0,exact
+Karisandra,Karisandra,1.0,exact
+Katriguppe,Katriguppe,1.0,exact
+Kaveripura,Kaveripura,1.0,exact
+Kempapura Agrahara,Kempapura Agrahara,1.0,exact
+Kempegowda Ward,Kempegowda Ward,1.0,exact
+Kengeri,Kengeri,1.0,exact
+Kodigehalli,Kodigehalli,1.0,exact
+Konena Agrahara,Konena Agrahara,1.0,exact
+Koramangala,Koramangala,1.0,exact
+Kumaraswamy Layout,Kumaraswamy Layout,1.0,exact
+Kushal Nagar,Kushal Nagar,1.0,exact
+Kuvempu Nagar,Kuvempu Nagar,1.0,exact
+Laggere,Laggere,1.0,exact
+Lakkasandra,Lakkasandra,1.0,exact
+Mallasandra,Mallasandra,1.0,exact
+Mangammanapalya,Mangammanapalya,1.0,exact
+Manorayanapalya,Manorayanapalya,1.0,exact
+Marappana Palya,Marappana Palya,1.0,exact
+Marenahalli,Marenahalli,1.0,exact
+Maruthi Seva Nagar,Maruthi Seva Nagar,1.0,exact
+Muneshwara Nagar,Muneshwara Nagar,1.0,exact
+Nagapura,Nagapura,1.0,exact
+Nagarabhavi,Nagarabhavi,1.0,exact
+Nagavara,Nagavara,1.0,exact
+Nandini Layout,Nandini Layout,1.0,exact
+Okalipuram,Okalipuram,1.0,exact
+Padarayanapura,Padarayanapura,1.0,exact
+Padmanabha Nagar,Padmanabha Nagar,1.0,exact
+Pattabhiram Nagar,Pattabhiram Nagar,1.0,exact
+Peenya Industrial Area,Peenya Industrial Area,1.0,exact
+Prakash Nagar,Prakash Nagar,1.0,exact
+Puttenahalli,Puttenahalli,1.0,exact
+Radhakrishna Temple,Radhakrishna Temple Ward,1.0,normalized_exact
+Rajaji Nagar,Rajaji Nagar,1.0,exact
+Rajarajeshwari Nagar,Rajarajeshwari Nagar,1.0,exact
+Ramamurthy Nagar,Ramamurthy Nagar,1.0,exact
+Ramaswamy Palya,Ramaswamy Palya,1.0,exact
+Rayapuram,Rayapuram,1.0,exact
+S.K.Garden,S K Garden,1.0,normalized_exact
+Sampangiram Nagar,Sampangiram Nagar,1.0,exact
+Sarakki,Sarakki,1.0,exact
+Sarvagna Nagar,Sarvagna Nagar,1.0,exact
+Shakambari Nagar,Shakambari Nagar,1.0,exact
+Shanthi Nagar,Shanthi Nagar,1.0,exact
+Shivaji Nagar,Shivaji Nagar,1.0,exact
+Siddapura,Siddapura,1.0,exact
+Singasandra,Singasandra,1.0,exact
+Subhash Nagar,Subhash Nagar,1.0,exact
+Subramanya Nagar,Subramanya Nagar,1.0,exact
+Sunkenahalli,Sunkenahalli,1.0,exact
+T-Dasarahalli,T Dasarahalli,1.0,normalized_exact
+Thanisandra,Thanisandra,1.0,exact
+Ullalu,Ullalu,1.0,exact
+Uttarahalli,Uttarahalli,1.0,exact
+Vannarpet,Vannarpet,1.0,exact
+Vasanth Nagar,Vasanth Nagar,1.0,exact
+Vidyaranyapura,Vidyaranyapura,1.0,exact

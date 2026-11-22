@@ -1,3 +1,5 @@
+# Large data files only. The small processed outputs (score CSVs, JSON) are
+# ordinary git files so any host's build gets real data, not LFS pointers.
 data/raw/*.csv filter=lfs diff=lfs merge=lfs -text
-data/processed/*.csv filter=lfs diff=lfs merge=lfs -text
+data/processed/grievances_merged.csv filter=lfs diff=lfs merge=lfs -text
 data/processed/*.parquet filter=lfs diff=lfs merge=lfs -text

@@ -9,6 +9,8 @@ are implemented — see README.md § Project structure.
 
 Run locally with: .venv/bin/uvicorn backend.app:app --reload
 """
+from contextlib import asynccontextmanager
+
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
@@ -20,11 +22,11 @@ from backend.assistant import ask as assistant_ask
 from backend.data import (
     AMENITY_CATEGORIES,
     load_amenities,
-    load_grievances,
+    load_grievance_summary,
     load_ward_boundaries,
     load_ward_index,
 )
-from backend.recommender import FACILITY_TYPES, recommend as recommender_recommend
+from backend.recommender import FACILITY_TYPES, check_sequences, recommend as recommender_recommend
 from backend.scoring import (
     all_anomalies,
     all_department_scores,
@@ -38,7 +40,16 @@ from backend.scoring import (
     ward_score,
 )
 
-app = FastAPI(title="Bengaluru Urban Intelligence Platform API")
+@asynccontextmanager
+async def lifespan(_app):
+    # Refuse to start if the Recommendation Engine's precomputed sequences are
+    # missing or were built from different settings/inputs (the error names
+    # the script to rerun), rather than quietly serving outdated plans.
+    check_sequences()
+    yield
+
+
+app = FastAPI(title="Bengaluru Urban Intelligence Platform API", lifespan=lifespan)
 
 # Wide open for local dev against the static frontend; tighten before deploy.
 app.add_middleware(
@@ -195,8 +206,8 @@ class RecommendationRequest(BaseModel):
 @app.post("/api/recommend")
 def post_recommend(body: RecommendationRequest) -> dict:
     """Recommended facility placements for a budget (e.g. {"schools": 5,
-    "hospitals": 2}) — see backend/recommender.py for the placement logic.
-    Runs live per request since the budget is an open-ended runtime input."""
+    "hospitals": 2}) — see backend/recommender.py. Any budget is answered
+    from the precomputed site sequences (a budget of k = the first k picks)."""
     try:
         return recommender_recommend(body.budget, body.population_basis)
     except ValueError as e:
@@ -226,15 +237,7 @@ def get_grievance_summary() -> dict:
     """Citywide grievance totals — by year and by department (`category`).
 
     Ward-level breakdowns belong to the Governance module (Phase 3), not here.
+    Precomputed by scripts/summarise_grievances.py (rerun by
+    merge_grievance_data.py), so the server never loads the full dataset.
     """
-    df = load_grievances()
-    return {
-        "total_complaints": int(len(df)),
-        "date_range": {
-            "min": df["grievance_date"].min().date().isoformat(),
-            "max": df["grievance_date"].max().date().isoformat(),
-        },
-        "by_year": df["year"].value_counts().sort_index().to_dict(),
-        "by_department": df["category"].value_counts().to_dict(),
-        "by_status": df["status"].value_counts().to_dict(),
-    }
+    return load_grievance_summary()

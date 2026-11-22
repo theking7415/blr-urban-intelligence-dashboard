@@ -9,8 +9,10 @@ Merges the 6 yearly grievance CSVs into one cleaned dataset.
   any ward-level scoring or map rendering.
 - Adds a `year` column and parses Grievance Date into a real datetime.
 - Writes both CSV (for eyeballing/diffing) and Parquet (for fast reloads in
-  notebooks and the backend).
+  notebooks and the offline scoring scripts), plus the small precomputed
+  summary the backend serves (summarise_grievances.py).
 """
+import sys
 from pathlib import Path
 
 import pandas as pd
@@ -71,6 +73,11 @@ def main() -> None:
     merged.to_csv(OUT_CSV_PATH, index=False)
     merged.to_parquet(OUT_PARQUET_PATH, index=False)
     print(f"Wrote {len(merged)} rows to {OUT_CSV_PATH} and {OUT_PARQUET_PATH}")
+
+    # Keep the precomputed /api/grievances/summary in step with the data.
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from summarise_grievances import write_summary
+    write_summary(pd.read_parquet(OUT_PARQUET_PATH))
 
 
 if __name__ == "__main__":

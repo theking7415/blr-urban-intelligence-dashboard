@@ -1,11 +1,7 @@
-pandas
-pyarrow
-numpy
-shapely
-pyproj
-requests
-fastapi
-uvicorn[standard]
-google-genai
-python-dotenv
-rasterio  # offline only: scripts/gridded_population.py (GHSL population grid); the backend never imports it
+# What the API server needs (and all a deploy installs). The server only reads
+# small precomputed files, so no pandas/numpy here. Pinned to the versions the
+# site was verified with, so a fresh deploy can't pick up a breaking release.
+fastapi==0.141.1
+uvicorn[standard]==0.52.4
+google-genai==2.20.0
+python-dotenv==1.2.3

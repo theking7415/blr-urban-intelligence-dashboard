@@ -234,6 +234,19 @@ async function fetchJSON(url, timeoutMs = 8000) {
 
 const delay = (ms) => new Promise((r) => setTimeout(r, ms));
 
+// Ward boundaries come from a static copy next to this page
+// (frontend/data/wards.geojson, built by scripts/build_frontend_data.py from
+// the same loader as /api/wards), so the largest response on the site is
+// served by the frontend host, not the backend. Falls back to the API if the
+// static file is missing.
+async function fetchWardBoundaries() {
+  try {
+    return await fetchJSON("data/wards.geojson");
+  } catch (e) {
+    return fetchJSON(`${API_BASE}/api/wards`);
+  }
+}
+
 // --- Load boundaries + scores together, then render ---
 // The backend can be slow to start on a memory-pressured machine (compiled libs
 // paging in from swap), so auto-retry for a while before surfacing a manual
@@ -244,7 +257,7 @@ async function loadMapData() {
     showStatus(attempt === 1 ? "Loading ward data…" : `Loading ward data… (attempt ${attempt}/${MAX_ATTEMPTS})`);
     try {
       const [geojson, accessibility, governance, livability, foresight] = await Promise.all([
-        fetchJSON(`${API_BASE}/api/wards`),
+        fetchWardBoundaries(),
         fetchJSON(`${API_BASE}/api/accessibility`),
         fetchJSON(`${API_BASE}/api/governance`),
         fetchJSON(`${API_BASE}/api/livability`),

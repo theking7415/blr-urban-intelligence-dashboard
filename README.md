@@ -204,6 +204,8 @@ Schools and health centres are deliberately the *public* ones, from the state's 
 
 **Approach.** A maximal-covering model, solved greedily: each pick goes where it brings the most not-yet-covered people within the standard, so overlapping sites aren't double-counted. Sites are never placed on defence land or airports, or where almost nobody lives. Optionally, placements can be **weighted toward wards expected to grow**, using Foresight's scenario; people counts shown are always the 2011 Census. Distances are straight-line, since there is no road network data.
 
+**Precomputed, so the server stays small.** The greedy order of picks doesn't depend on the budget, so `scripts/precompute_recommendations.py` works out each facility type's full sequence of sites offline (until everyone is covered) and saves it to `data/processed/recommendation_sequences.json`. The server answers any budget by taking the first *k* picks. The results are identical to computing them live, plans return in milliseconds, and the server needs no numpy and about 70 MB of memory instead of ~630 MB. The file records the settings and a hash of every input it was built from; the server refuses to start if either has changed, and names the script to rerun.
+
 **Why not the Accessibility Score's crowding measure?** It was tried first. The typical resident can already reach about 131 schools within 2 km, so one new school changed access by about 4% wherever it went, which is true but tells a planner nothing. Walking-distance standards give results people can picture ("26,000 people newly within 1 km of a government primary school") and match the norms the city is held to.
 
 ---
@@ -234,9 +236,23 @@ Every answer is grounded in the platform's actual computed metrics. The assistan
 | Maps | Leaflet.js |
 | Charts | Chart.js |
 | Backend | Python (FastAPI) |
-| Data / ML | pandas, scikit-learn |
+| Data (offline scripts only) | pandas, numpy, shapely, pyproj, rasterio |
 | AI Assistant | Gemini API (gemini-3.5-flash-lite) |
-| Hosting | Vercel (frontend) + Render or Railway (backend) |
+| Hosting (planned) | Static host for the frontend (GitHub Pages, Cloudflare Pages or Vercel) + Render free tier for the backend |
+
+---
+
+## Running locally
+
+```
+python3 -m venv .venv
+.venv/bin/pip install -r requirements-scripts.txt   # server + offline scripts
+.venv/bin/uvicorn backend.app:app                   # API on :8000 (from the repo root)
+cd frontend && python3 -m http.server 8080          # site on :8080
+```
+
+`requirements.txt` is what the server alone needs (all a deploy installs). When the data changes, rerun the pipeline in order:
+`fetch_external_data.py` → `compute_accessibility.py` → `compute_foresight.py` → `precompute_recommendations.py` (plus the governance/livability scripts if the grievance data changed; `merge_grievance_data.py` also rebuilds the grievance summary).
 
 ---
 
@@ -258,11 +274,15 @@ bengaluru-urban-intelligence/
 │   ├── 05_recommendation_engine.ipynb
 │   └── 06_anomaly_detection.ipynb
 │
-├── backend/
+├── scripts/                  # Offline: fetch data, compute scores, precompute
+│                             #   engine sequences (requirements-scripts.txt)
+│
+├── backend/                  # The API server (requirements.txt only: reads
+│   │                         #   small precomputed files, no pandas/numpy)
 │   ├── app.py                # API routes
 │   ├── scoring.py            # Read side for every score: Accessibility,
 │   │                         #   Governance, Livability, Foresight
-│   ├── recommender.py        # Recommendation engine
+│   ├── recommender.py        # Recommendation engine (reads precomputed sequences)
 │   └── assistant.py          # Gemini API integration
 │
 ├── frontend/
@@ -274,6 +294,7 @@ bengaluru-urban-intelligence/
 │   ├── anomalies.html        # Flagged anomalies
 │   ├── assistant.html        # AI chat interface
 │   ├── methodology.html      # Data + formulas
+│   ├── data/wards.geojson    # Static copy of /api/wards (scripts/build_frontend_data.py)
 │   ├── css/
 │   └── js/
 │

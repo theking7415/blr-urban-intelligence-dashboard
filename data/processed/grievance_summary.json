@@ -1,0 +1,59 @@
+{
+ "total_complaints": 766646,
+ "date_range": {
+  "min": "2020-02-08",
+  "max": "2025-06-19"
+ },
+ "by_year": {
+  "2020": 91620,
+  "2021": 103504,
+  "2022": 118394,
+  "2023": 119140,
+  "2024": 207016,
+  "2025": 126972
+ },
+ "by_department": {
+  "Electrical": 310128,
+  "Solid Waste (Garbage) Related": 195153,
+  "Road Maintenance(Engg)": 111535,
+  "Forest": 34618,
+  "Health Dept": 29924,
+  "veterinary": 25524,
+  "Road Infrastructure": 12817,
+  "Others": 8043,
+  "Storm  Water Drain(SWD)": 6621,
+  "Revenue Department": 5158,
+  "E khata / Khata services": 4629,
+  "Town Planning": 4622,
+  "Parks and Play grounds": 3857,
+  "Advertisement": 2816,
+  "Sanitation": 2533,
+  "Lakes": 2299,
+  "CORONA COVID19": 1980,
+  "Water Crisis": 963,
+  "Markets": 545,
+  "Optical Fiber Cables (OFC)": 515,
+  "Traffic Engineer Cell (TEC)": 462,
+  "Indira Canteen": 347,
+  "Information Technology": 250,
+  "Estate": 243,
+  "Plastic": 233,
+  "Welfare Schemes": 174,
+  "Call Center": 169,
+  "Projects Central": 147,
+  "Property Tax services": 143,
+  "BBMP Election Branch": 102,
+  "Education": 94,
+  "Major Roads": 2
+ },
+ "by_status": {
+  "Closed": 701876,
+  "Registered": 20404,
+  "Rejected": 16803,
+  "Non Relevant": 16050,
+  "Resolved": 6953,
+  "ReOpen": 2699,
+  "In Progress": 1255,
+  "Long Term Solution": 532
+ }
+}

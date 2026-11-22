@@ -1,0 +1,11 @@
+# The offline scripts in scripts/ (scoring, data fetching, precomputing the
+# Recommendation Engine). Install for local development:
+#   .venv/bin/pip install -r requirements-scripts.txt
+-r requirements.txt
+pandas
+pyarrow
+numpy
+shapely
+pyproj
+requests
+rasterio  # scripts/gridded_population.py (GHSL population grid)

@@ -5,14 +5,14 @@ Everything here is read-only and cached with lru_cache — datasets are static
 files refreshed by scripts in scripts/, not written to at request time, so
 each one only needs to be loaded once per process lifetime.
 
-Deliberately pandas-free at import time. The map and ward pages only need the
-ward boundaries, OSM amenities, and the (tiny) accessibility CSV, none of which
-require pandas — so importing this module (and therefore starting the API) does
-NOT import pandas. pandas is heavy to import and, if its compiled libs are slow
-or broken on a given machine, that import can hang the uvicorn worker while the
-socket is already open, leaving the frontend hanging on a blank screen. Only
-load_grievances() needs pandas, and it imports it lazily so that cost is paid
-solely by the (Phase 3) grievances endpoint, not by every backend start.
+Deliberately free of pandas/numpy, at import time and at request time: the
+backend only reads small precomputed files (CSV/JSON written by scripts/), so
+it runs in well under 100 MB (a free-tier host offers 512 MB) and starts fast.
+pandas is heavy to import and, if its compiled libs are slow or broken on a
+given machine, that import can hang the uvicorn worker while the socket is
+already open, leaving the frontend on a blank screen. The grievance summary
+used to load all 766,646 complaints with pandas per process; it is now
+precomputed by scripts/summarise_grievances.py.
 """
 import csv
 import json
@@ -22,7 +22,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 BOUNDARIES_PATH = ROOT / "data/boundaries/198wards.geojson"
 OSM_DIR = ROOT / "data/raw/osm"
-GRIEVANCES_PATH = ROOT / "data/processed/grievances_merged.parquet"
+GRIEVANCE_SUMMARY_PATH = ROOT / "data/processed/grievance_summary.json"
 ACCESSIBILITY_PATH = ROOT / "data/processed/accessibility_scores.csv"
 GOVERNANCE_PATH = ROOT / "data/processed/governance_scores.csv"
 LIVABILITY_PATH = ROOT / "data/processed/livability_scores.csv"
@@ -183,13 +183,8 @@ def load_foresight_thresholds() -> dict:
 
 
 @lru_cache
-def load_grievances():
-    """Grievance dataset as a pandas DataFrame (Phase 3 / governance module).
-
-    pandas is imported lazily here so the map + ward pages, which never touch
-    grievances, don't pay pandas' import cost (or inherit its failure modes) at
-    backend startup.
-    """
-    import pandas as pd
-
-    return pd.read_parquet(GRIEVANCES_PATH)
+def load_grievance_summary() -> dict:
+    """Citywide grievance totals (by year, department and status), precomputed
+    by scripts/summarise_grievances.py from the merged grievance data."""
+    with open(GRIEVANCE_SUMMARY_PATH) as f:
+        return json.load(f)

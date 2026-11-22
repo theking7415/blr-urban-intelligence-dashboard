@@ -1,3 +1,196 @@
-version https://git-lfs.github.com/spec/v1
-oid sha256:b41b27cd33442a64190932eaf144c3def285402272b4f63465b6aa12057d55af
-size 8044
+ward_no,ward_name,population,accessibility_score,governance_score,livability_score
+1,Kempegowda Ward,34783,91.15,50.62,70.89
+2,Chowdeswari Ward,36602,77.6,69.7,73.65
+4,Yelahanka Satellite Town,41986,89.81,61.34,75.58
+5,Jakkuru,52025,82.66,40.99,61.82
+6,Thanisandra,71855,56.23,43.27,49.75
+7,Byatarayanapura,72154,52.13,58.09,55.11
+8,Kodigehalli,47546,36.39,46.89,41.64
+9,Vidyaranyapura,57195,51.86,50.35,51.1
+10,Dodda Bommasandra,36396,57.73,65.1,61.41
+11,Kuvempu Nagar,37128,49.27,54.77,52.02
+12,Shettihalli,61071,39.7,51.82,45.76
+13,Mallasandra,41482,42.87,66.36,54.61
+14,Bagalakunte,65113,41.15,61.6,51.38
+15,T Dasarahalli,33042,45.46,60.56,53.01
+16,Jalahalli,37959,46.57,46.19,46.38
+17,J P Park,49610,59.42,61.77,60.6
+18,Radhakrishna Temple Ward,35122,42.75,61.75,52.25
+19,Sanjaya Nagar,32491,39.08,54.8,46.94
+20,Ganga Nagar,27361,45.98,62.58,54.28
+21,Hebbala,32516,44.02,57.43,50.72
+22,Vishwanath Nagenahalli,51592,33.38,66.09,49.74
+23,Nagavara,60483,40.28,56.18,48.23
+24,HBR Layout,58967,49.2,55.03,52.12
+25,Horamavu,95368,52.95,40.41,46.68
+26,Ramamurthy Nagar,47358,51.05,38.53,44.79
+27,Banasavadi,51268,43.89,46.78,45.34
+28,Kammanahalli,47074,36.25,65.18,50.72
+29,Kacharkanahalli,33588,42.77,57.43,50.1
+30,Kadugondanahalli,45748,40.77,52.99,46.88
+31,Kushal Nagar,41936,39.18,59.32,49.25
+32,Kaval Bairasandra,39334,37.84,48.15,43.0
+33,Manorayanapalya,47926,34.12,53.0,43.56
+34,Gangenahalli,24308,39.66,76.38,58.02
+35,Aramane Nagara,36738,49.07,65.26,57.17
+36,Mattikere,37036,41.7,58.82,50.26
+37,Yeshwanthpura,41107,49.03,53.19,51.11
+38,HMT Ward,36879,54.44,40.34,47.39
+39,Chokkasandra,59289,44.72,56.19,50.46
+40,Dodda Bidarakallu,72794,40.66,38.61,39.64
+41,Peenya Industrial Area,57814,37.97,63.52,50.74
+42,Lakshmi Devi Nagar,41352,44.2,59.63,51.92
+43,Nandini Layout,51200,40.4,70.99,55.69
+44,Marappana Palya,40212,48.72,76.56,62.64
+45,Malleswaram,34196,55.45,55.99,55.72
+46,Jayachamarajendra Nagar,31449,38.11,73.54,55.82
+47,Devara Jeevanahalli,42135,36.02,65.84,50.93
+48,Muneshwara Nagar,35814,38.67,56.24,47.46
+49,Lingarajapura,37955,40.05,58.17,49.11
+50,Benniganahalli,49094,46.4,54.33,50.36
+51,Vijnanapura,46159,53.05,53.21,53.13
+52,K R Puram,35168,54.26,31.71,42.98
+53,Basavanapura,48585,47.69,44.31,46.0
+54,Hudi,50191,71.84,38.15,55.0
+55,Devasandra,33946,71.02,59.98,65.5
+56,A Narayanapura,43443,51.44,54.42,52.93
+57,C V Raman Nagar,58815,44.34,50.88,47.61
+58,New Tippasandara,43983,45.41,67.63,56.52
+59,Maruthi Seva Nagar,40362,37.75,49.3,43.52
+60,Sagayarapuram,35334,45.13,69.86,57.5
+61,S K Garden,38050,38.75,59.06,48.9
+62,Ramaswamy Palya,34394,36.2,67.21,51.7
+63,Jayamahal,21728,61.52,65.79,63.66
+64,Rajamahal Guttahalli,31118,41.04,63.15,52.1
+66,Subramanya Nagar,35709,52.39,64.42,58.4
+67,Nagapura,34574,59.54,61.08,60.31
+68,Mahalakshimpuram,44615,45.36,70.81,58.08
+69,Laggere,57077,32.13,47.42,39.78
+70,Rajagopal Nagar,61479,29.94,63.24,46.59
+71,Hegganahalli,66314,34.6,58.91,46.76
+72,Herohalli,62272,54.32,44.48,49.4
+73,Kottegepalya,68922,42.18,38.46,40.32
+74,Shakthi Ganapathi Nagar,43844,35.98,70.03,53.0
+75,Shankar Matt,48734,38.03,73.27,55.65
+76,Gayithri Nagar,33236,52.01,63.62,57.82
+77,Dattatreya Temple,33388,48.19,74.79,61.49
+78,Pulikeshinagar,28835,47.62,53.39,50.5
+79,Sarvagna Nagar,37291,42.52,59.56,51.04
+80,Hoysala Nagar,35228,61.2,58.38,59.79
+81,Vijnana Nagar,57062,53.26,46.13,49.7
+82,Garudachar Playa,49631,61.8,58.89,60.34
+83,Kadugodi,43942,75.43,48.78,62.1
+84,Hagadur,50556,52.94,39.32,46.13
+85,Dodda Nekkundi,63083,73.84,60.95,67.4
+86,Marathahalli,39768,47.91,50.56,49.24
+87,HAL Airport,39926,47.7,63.5,55.6
+88,Jeevanbhima Nagar,38251,45.08,63.57,54.32
+89,Jogupalya,33793,53.22,60.65,56.94
+90,Halsoor,35090,53.08,64.42,58.75
+91,Bharathi Nagar,32689,47.52,60.17,53.84
+92,Shivaji Nagar,37506,55.87,56.03,55.95
+93,Vasanth Nagar,22815,67.38,55.47,61.42
+94,Gandhinagar,31208,67.54,61.68,64.61
+95,Subhash Nagar,37693,55.74,70.73,63.24
+96,Okalipuram,38110,47.16,66.73,56.94
+97,Dayananda Nagar,35721,45.48,59.82,52.65
+98,Prakash Nagar,32913,50.5,70.8,60.65
+99,Rajaji Nagar,33084,54.55,60.48,57.52
+100,Basaveshwara Nagar,30333,43.58,62.45,53.02
+101,Kamakshipalya,30051,37.84,73.48,55.66
+102,Vrisabhavathi Nagar,50893,33.74,71.63,52.68
+103,Kaveripura,53532,35.49,66.87,51.18
+104,Govindaraja Nagar,26873,46.57,74.09,60.33
+105,Agrahara Dasarahalli,28355,45.5,78.48,61.99
+106,Dr. Raj Kumar Ward,24181,45.64,59.08,52.36
+108,Sriramamandir,33866,46.22,61.81,54.02
+109,Chickpete,33292,72.74,49.22,60.98
+110,Sampangiram Nagar,27504,88.18,56.63,72.4
+111,Shantala Nagar,22995,93.12,42.1,67.61
+112,Domlur,30638,46.88,60.43,53.66
+113,Konena Agrahara,38108,41.2,66.85,54.02
+114,Agaram,36916,51.8,62.85,57.32
+115,Vannarpet,37060,42.73,64.27,53.5
+116,Nilasandra,48534,42.4,70.21,56.3
+117,Shanthi Nagar,42095,58.23,68.0,63.11
+118,Sudham Nagara,28784,82.31,50.73,66.52
+119,Dharmaraya Swamy Temple,27076,83.71,36.37,60.04
+120,Cottonpete,37344,50.71,72.45,61.58
+121,Binnipete,37354,46.88,71.95,59.42
+122,Kempapura Agrahara,40032,46.52,51.81,49.17
+123,Vijayanagar,40331,48.49,50.91,49.7
+124,Hosahalli,37347,43.8,54.49,49.14
+125,Marenahalli,21171,44.97,62.2,53.58
+126,Maruthi Mandir ward,29319,41.41,67.25,54.33
+127,Mudalapalya,43729,34.93,72.7,53.82
+128,Nagarabhavi,35780,43.04,67.01,55.03
+129,Jnana Bharathi ward,68132,62.05,26.96,44.5
+130,Ullalu,58199,64.19,43.01,53.6
+131,Nayandahalli,42785,50.64,71.14,60.89
+132,Attiguppe,41487,46.54,51.56,49.05
+133,Hampi Nagar,35113,46.54,52.87,49.7
+134,Bapuji Nagar,49484,41.99,56.04,49.02
+135,Padarayanapura,37599,39.88,63.37,51.62
+136,Jagajivanaramnagar,38639,42.25,52.74,47.5
+137,Rayapuram,36039,44.7,65.63,55.16
+138,Chalavadipalya,24801,53.01,66.01,59.51
+139,K R Market,29344,61.1,54.97,58.04
+140,Chamrajapet,32213,56.46,70.87,63.67
+141,Azad Nagar,38825,47.88,68.43,58.16
+142,Sunkenahalli,34666,62.91,48.66,55.78
+143,Vishveshwara Puram,32462,86.74,46.26,66.5
+144,Siddapura,34879,80.32,55.01,67.66
+145,Hombegowda Nagara,38309,81.63,47.23,64.43
+146,Lakkasandra,30667,52.02,59.97,56.0
+147,Adugodi,34299,44.57,70.1,57.33
+148,Ejipura,47004,42.51,60.7,51.6
+149,Varthuru,54625,76.66,40.08,58.37
+150,Bellanduru,80180,75.03,41.72,58.38
+151,Koramangala,38316,62.72,57.85,60.28
+152,Suddagunte Palya,39997,50.9,58.88,54.89
+153,Jayanagar,38151,81.97,51.29,66.63
+154,Basavanagudi,32640,60.5,53.38,56.94
+155,Hanumanth Nagar,36982,49.68,63.28,56.48
+156,Srinagar,41379,40.36,71.62,55.99
+157,Gali Anjenaya Temple ward,34653,40.76,63.92,52.34
+158,Deepanjali Nagar,45928,45.26,57.02,51.14
+159,Kengeri,40771,68.81,41.53,55.17
+160,Rajarajeshwari Nagar,56897,60.69,31.11,45.9
+161,Hosakerehalli,46805,34.98,59.35,47.16
+162,Girinagar,43195,38.1,45.44,41.77
+163,Katriguppe,45572,36.35,55.27,45.81
+164,Vidyapeeta ward,43483,39.24,48.07,43.66
+165,Ganesh Mandir ward,25998,50.08,47.45,48.76
+166,Karisandra,27040,67.37,60.46,63.92
+167,Yediyur,32756,74.39,62.6,68.5
+168,Pattabhiram Nagar,28353,71.47,48.17,59.82
+169,Byrasandra,32066,60.85,58.56,59.7
+170,Jayanagar East,33927,61.17,56.63,58.9
+171,Gurappanapalya,48991,54.24,66.25,60.24
+172,Madivala,42624,53.51,56.51,55.01
+173,Jakkasandra,33521,69.23,63.57,66.4
+174,HSR Layout,63033,75.89,29.34,52.62
+175,Bommanahalli,43585,45.25,47.01,46.13
+176,BTM Layout,52250,58.25,50.5,54.38
+177,J P Nagar,28846,54.23,39.33,46.78
+178,Sarakki,31034,46.52,50.14,48.33
+179,Shakambari Nagar,25871,72.38,61.27,66.82
+180,Banashankari Temple ward,42171,53.64,47.92,50.78
+181,Kumaraswamy Layout,47182,48.58,52.63,50.6
+182,Padmanabha Nagar,41037,42.7,41.06,41.88
+183,Chikkalsandra,43364,34.52,58.21,46.36
+184,Uttarahalli,57209,46.92,20.98,33.95
+185,Yelchenahalli,46943,50.22,22.64,36.43
+186,Jaraganahalli,38294,47.07,51.7,49.39
+187,Puttenahalli,49207,39.05,44.0,41.52
+188,Bilekhalli,49884,41.43,36.51,38.97
+189,Hongasandra,68554,44.07,58.66,51.36
+190,Mangammanapalya,65890,50.24,47.77,49.0
+191,Singasandra,71004,51.51,37.97,44.74
+192,Begur,80037,55.55,27.41,41.48
+193,Arakere,58355,40.6,36.54,38.57
+194,Gottigere,51911,44.37,19.81,32.09
+195,Konankunte,57335,38.26,35.84,37.05
+196,Anjanapura,45608,49.09,29.83,39.46
+197,Vasanthpura,62057,53.6,22.01,37.8
+198,Hemmigepura,50440,68.12,34.06,51.09

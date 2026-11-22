@@ -33,6 +33,7 @@ from pathlib import Path
 import io
 import json
 import re
+import sys
 import time
 import urllib.parse
 import urllib.request
@@ -300,6 +301,9 @@ def gridded_population() -> None:
 
 if __name__ == "__main__":
     ward_population()
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from build_frontend_data import build_wards
+    build_wards()  # the map's static copy of the ward boundaries carries these populations/areas
     kgis_schools()
     kgis_health_centres()
     bmtc_departures()
