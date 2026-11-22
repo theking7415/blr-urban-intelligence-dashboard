@@ -47,7 +47,7 @@ the seen part. Outside BBMP is usually *less* dense, so if anything this
 slightly under-states border wards' access - the conservative direction.
 
 SUPPLY per category (what one facility "is worth"; see backend/osm.py for
-sources): schools, hospitals, metro stations - 1 each (no capacity data);
+sources): schools, public and private hospitals, metro stations - 1 each (no capacity data);
 bus stops - weekday departures; parks - hectares, with each park polygon
 sampled on a 100 m lattice so a large park is reachable from all sides.
 
@@ -69,7 +69,7 @@ GRID_PATH = ROOT / "data/processed/access_grid.npz"
 GROWTH_GRID_PATH = ROOT / "data/processed/access_grid_growth.npz"
 CELL_WEIGHTS_PATH = ROOT / "data/processed/grid_population_weights.npz"
 
-CATEGORIES = ["schools", "hospitals", "parks", "bus_stops", "metro_stations"]
+CATEGORIES = ["schools", "public_hospitals", "private_hospitals", "parks", "bus_stops", "metro_stations"]
 CELL_M = 200.0
 PARK_LATTICE_M = 100.0
 
@@ -79,13 +79,15 @@ PARK_LATTICE_M = 100.0
 #   schools   2 km  - India's RTE norms: primary within 1 km, upper primary
 #                     within 3 km of every habitation.
 #   hospitals 5 km  - a common urban planning radius for hospital access;
-#                     people travel for healthcare.
+#                     people travel for healthcare. Same for public and
+#                     private (scored separately since 2026-11-22).
 #   parks     1 km  - roughly a 12-minute walk; parks are visited on foot.
 #   bus_stops 800 m - the usual 400-800 m walk-to-transit range.
 #   metro     2 km  - walking or a short feeder ride to a station.
 CATCHMENT_M = {
     "schools": 2000.0,
-    "hospitals": 5000.0,
+    "public_hospitals": 5000.0,
+    "private_hospitals": 5000.0,
     "parks": 1000.0,
     "bus_stops": 800.0,
     "metro_stations": 2000.0,

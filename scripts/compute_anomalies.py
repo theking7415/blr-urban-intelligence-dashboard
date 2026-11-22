@@ -1,10 +1,10 @@
 """
-Flags wards whose governance metrics are statistical outliers relative to
+Flags wards whose responsiveness metrics are statistical outliers relative to
 their peers, for the /anomalies page (README § Website structure - "Currently
-flagged governance anomalies").
+flagged responsiveness anomalies").
 
-Runs entirely off data/processed/governance_scores.csv (computed by
-scripts/compute_governance.py) - a downstream, read-only pass, no raw-data
+Runs entirely off data/processed/responsiveness_scores.csv (computed by
+scripts/compute_responsiveness.py) - a downstream, read-only pass, no raw-data
 re-read.
 
 Method (revised 2026-11-11): a *robust* z-score per metric,
@@ -22,7 +22,7 @@ much" are equal-sized departures and the tails are tamed:
 
 - high_volume      log(complaints_per_10k)                z > Z_THRESHOLD
 - high_backlog     log2(backlog_ratio)                    z > Z_THRESHOLD
-                   (replaced poor_resolution along with Governance's
+                   (replaced poor_resolution along with Responsiveness's
                    Resolution Rate - see scripts/grievance_metrics.py)
 - worsening_trend  log(1 + relative_trend_pct / 100)      z > Z_THRESHOLD
                    (complaints growing much faster than the city's own
@@ -48,12 +48,12 @@ import numpy as np
 import pandas as pd
 
 ROOT = Path(__file__).resolve().parent.parent
-GOVERNANCE_PATH = ROOT / "data/processed/governance_scores.csv"
+RESPONSIVENESS_PATH = ROOT / "data/processed/responsiveness_scores.csv"
 OUT_PATH = ROOT / "data/processed/anomalies.csv"
 
 Z_THRESHOLD = 2.5
 
-# flag name -> (z-score column written to the CSV, transform of the governance row)
+# flag name -> (z-score column written to the CSV, transform of the responsiveness row)
 CHECKS = {
     "high_volume": ("complaints_per_10k_zscore", lambda df: np.log(df["complaints_per_10k"])),
     "high_backlog": ("backlog_zscore", lambda df: np.log2(df["backlog_ratio"])),
@@ -68,7 +68,7 @@ def robust_zscore(series: pd.Series) -> pd.Series:
 
 
 def main() -> None:
-    df = pd.read_csv(GOVERNANCE_PATH)
+    df = pd.read_csv(RESPONSIVENESS_PATH)
 
     for zcol, transform in CHECKS.values():
         df[zcol] = robust_zscore(transform(df))
@@ -91,7 +91,7 @@ def main() -> None:
         "backlog_open", "backlog_eligible", "backlog_rate", "backlog_expected_rate", "backlog_ratio", "backlog_zscore",
         "recent_complaints", "prior_complaints", "trend_delta_pct", "relative_trend_pct", "trend_city_change_pct",
         "trend_zscore",
-        "governance_score", "flags", "severity",
+        "responsiveness_score", "flags", "severity",
     ]].sort_values("severity", ascending=False).reset_index(drop=True)
 
     OUT_PATH.parent.mkdir(parents=True, exist_ok=True)

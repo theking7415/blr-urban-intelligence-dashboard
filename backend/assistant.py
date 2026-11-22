@@ -37,13 +37,11 @@ from backend.scoring import (
     all_anomalies,
     all_department_scores,
     all_ward_foresight_scores,
-    all_ward_governance_scores,
-    all_ward_livability_scores,
+    all_ward_responsiveness_scores,
     all_ward_scores,
     foresight_reference,
     ward_foresight_score,
-    ward_governance_score,
-    ward_livability_score,
+    ward_responsiveness_score,
     ward_score,
 )
 
@@ -68,8 +66,12 @@ actual computed metrics relevant to this question, pulled live from the platform
 invent ward names, scores, or statistics that aren't in that block.
 
 The platform currently has five working modules, all reflected in the context data when relevant:
-- Accessibility Score (0-100): schools/hospitals/parks/transport access per ward, population-normalised
-- Governance Score (0-100), from 2020-2025 BBMP grievance data: Complaint Backlog 40% (how many complaints \
+- Accessibility Score (0-100): access to schools, public hospitals, private hospitals, parks and transport \
+per ward, population-normalised. Public and private hospitals are separate categories (12.5% of the \
+score each): public = the official KGIS health registry (PHCs/UPHCs/CHCs) plus government hospitals \
+from OpenStreetMap; private = every other OpenStreetMap hospital
+- Responsiveness Score (0-100; it was called the Governance Score until November 2026, so treat a \
+question about "governance" as a question about this), from 2020-2025 BBMP grievance data: Complaint Backlog 40% (how many complaints \
 older than 90 days are still open, compared with what's normal for the same complaint categories and filing \
 dates citywide - a backlog ratio of 2.0 means twice as many still open as expected), Complaint Volume 30% \
 (per 10,000 residents, fewer scores higher), and Trend 30% (year-on-year change in complaints relative to the \
@@ -81,7 +83,6 @@ complaint volume is shown but not scored, because it reflects how common a probl
 Only entries with ranking_status "ranked" have a rank. "not_department" entries ("Others", a catch-all, and \
 "CORONA COVID19", a time-limited category) and "too_few" entries must never be described as ranking \
 first or last - give their not_ranked_reason instead.
-- Livability Score (0-100): the average of Accessibility and Governance
 - Foresight / Infrastructure Risk (0-100): which wards are on track to become underserved
 - Recommendation Engine: suggests where to place new government primary schools, public health \
 centres, parks, bus stops and metro stations, given a budget (a count per facility type). Each site goes \
@@ -96,8 +97,8 @@ expected to grow.
 How Accessibility is measured (two-step floating catchment area): for each category, every facility's \
 capacity is shared among everyone within reach of it, nearer people counting more; a ward's per-10k \
 figure is how much of that shared supply its typical resident gets. So it reflects crowding (many \
-people sharing a facility lowers it) as well as distance. Units: schools, hospitals and metro stations \
-are facilities; buses are weekday bus departures; parks are hectares of public park. Each category's \
+people sharing a facility lowers it) as well as distance. Units: schools, public hospitals, private hospitals and metro \
+stations are facilities; buses are weekday bus departures; parks are hectares of public park. Each category's \
 breakdown also gives `reach` (what the typical resident can reach before sharing) and `nearest_m` (how \
 far the nearest one is). Population is the 2011 Census.
 
@@ -162,7 +163,8 @@ def resolve_wards(question: str) -> list[int]:
 
 _CATEGORY_KEYWORDS = {
     "schools_score": ["school", "education"],
-    "hospitals_score": ["hospital", "health", "clinic"],
+    "public_hospitals_score": ["hospital", "health", "clinic"],
+    "private_hospitals_score": ["hospital", "health", "clinic"],
     "parks_score": ["park", "green space"],
     "transport_score": ["transport", "bus", "metro", "transit"],
 }
@@ -185,7 +187,8 @@ _FORESIGHT_FLAG_KEYWORDS = {
     "projected_shortfall": ["projected shortfall", "worst served", "worst-served", "underserved"],
     "slips_behind": ["slip", "slips behind", "fall behind", "falling behind", "looks fine"],
     "schools_shortfall": ["school"],
-    "hospitals_shortfall": ["hospital"],
+    "public_hospitals_shortfall": ["hospital", "health"],
+    "private_hospitals_shortfall": ["hospital", "health"],
     "parks_shortfall": ["park"],
     "transport_shortfall": ["transport", "bus", "metro", "transit"],
 }
@@ -236,15 +239,12 @@ def build_context(question: str, ward_nos: list[int]) -> dict:
         context["wards"] = []
         for ward_no in ward_nos:
             entry: dict = {"ward_no": ward_no}
-            liv = ward_livability_score(ward_no)
-            if liv:
-                entry["livability"] = liv
             acc = ward_score(ward_no)
             if acc:
                 entry["accessibility"] = acc
-            gov = ward_governance_score(ward_no)
+            gov = ward_responsiveness_score(ward_no)
             if gov:
-                entry["governance"] = gov
+                entry["responsiveness"] = gov
             fore = ward_foresight_score(ward_no)
             if fore:
                 # Drop the citywide threshold block — the frontend needs it to
@@ -267,7 +267,7 @@ def build_context(question: str, ward_nos: list[int]) -> dict:
     # transport), so "which wards have the best accessibility scores" matched
     # nothing and the model got an empty context block — Accessibility was the
     # only one of the three headline scores with no overall trigger of its own,
-    # which is why Governance and Livability answered fine and it didn't.
+    # which is why Responsiveness answered fine and it didn't.
     if any(
         k in lowered
         for k in [
@@ -286,16 +286,13 @@ def build_context(question: str, ward_nos: list[int]) -> dict:
             all_ward_scores(), "accessibility_score"
         )
 
-    if any(k in lowered for k in ["governance", "complaint", "grievance", "resolution", "resolved", "backlog", "pending", "unresolved"]):
-        context["governance_rankings"] = _ranked(all_ward_governance_scores(), "governance_score")
+    if any(k in lowered for k in ["responsiveness", "responsive", "governance", "complaint", "grievance", "resolution", "resolved", "backlog", "pending", "unresolved"]):
+        context["responsiveness_rankings"] = _ranked(all_ward_responsiveness_scores(), "responsiveness_score")
     # The overall ranking can't answer "which wards leave complaints open
     # longest?" - same keyword-gap class as the accessibility fix, so the
     # component gets its own ranking. Lower backlog_score = worse backlog.
     if any(k in lowered for k in ["backlog", "pending", "unresolved", "still open", "resolution", "resolved"]):
-        context["backlog_rankings"] = _ranked(all_ward_governance_scores(), "backlog_score")
-
-    if any(k in lowered for k in ["livability", "livable", "quality of life", "overall"]):
-        context["livability_rankings"] = _ranked(all_ward_livability_scores(), "livability_score")
+        context["backlog_rankings"] = _ranked(all_ward_responsiveness_scores(), "backlog_score")
 
     if "department" in lowered:
         context["departments"] = all_department_scores()
@@ -303,7 +300,7 @@ def build_context(question: str, ward_nos: list[int]) -> dict:
     if any(k in lowered for k in ["anomaly", "anomalies", "flagged", "at-risk", "at risk", "outlier"]):
         context["flagged_anomalies"] = all_anomalies()[:10]
 
-    # Foresight. "at risk" deliberately triggers this AND the governance
+    # Foresight. "at risk" deliberately triggers this AND the responsiveness
     # anomalies above: the two answer genuinely different questions (a future
     # infrastructure gap vs. an unusual current grievance pattern) and someone
     # asking loosely which wards are "at risk" is owed both, not whichever

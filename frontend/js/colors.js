@@ -37,7 +37,7 @@ function buildScoreLegendHTML(title, note = "score / 100 · higher = better serv
 //
 // Foresight is the ONLY score on the platform where higher is WORSE (see
 // scripts/compute_foresight.py). Reusing the Oranges ramp would mean "dark =
-// good" on the Livability layer and "dark = bad" on the Foresight layer, in
+// good" on the Accessibility layer and "dark = bad" on the Foresight layer, in
 // the same map control, one click apart — so risk gets a visibly different
 // hue instead. ColorBrewer "Purples", 5-class: CVD-safe, reads as a distinct
 // kind of number rather than a variation on the accessibility scale, and

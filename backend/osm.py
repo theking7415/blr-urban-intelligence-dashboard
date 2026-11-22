@@ -11,9 +11,19 @@ only after the new source tested better than the old; evidence in CLAUDE.md):
   schools         official KGIS school locations (data/raw/official/kgis_schools.geojson).
                   OSM held only 28% of the schools inside BBMP, and its gaps were
                   concentrated in poorly-mapped wards.
-  hospitals       OSM amenity=hospital. Official lists only cover public facilities
-                  (and mostly primary clinics), so they can't replace OSM without
-                  silently changing what "hospitals" means.
+  public_hospitals   (2026-11-22: hospitals split into public and private, scored as
+  private_hospitals  separate categories.) Public = the official KGIS health registry
+                  (219 PHCs/UPHCs/CHCs) plus OSM amenity=hospital points that are
+                  clearly public: tagged operator:type=government, or named
+                  as one (Government/Govt, ESI, BBMP, Corporation, Referral, General
+                  Hospital, PHC/UPHC/CHC, and the big state institutions - see
+                  PUBLIC_HOSPITAL_NAME). An OSM point within DUPLICATE_M of a KGIS
+                  centre is taken to be that centre and not counted twice.
+                  Private = every other OSM hospital. OSM rarely records ownership
+                  (118 of 1,136 points), so "not recognisably public" is treated as
+                  private - the right default in Bengaluru, where most hospitals
+                  are private, but a public hospital with an unusual name lands on
+                  the private side.
   parks           OSM public park *polygons*, water bodies removed
                   (data/raw/osm/public_parks.geojson). Scored by area, not count.
   bus_stops       BMTC GTFS stops, weighted by weekday departures
@@ -30,6 +40,8 @@ from __future__ import annotations
 
 import csv
 import json
+import math
+import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -37,15 +49,70 @@ OSM_DIR = ROOT / "data/raw/osm"
 KGIS_SCHOOLS_PATH = ROOT / "data/raw/official/kgis_schools.geojson"
 BUS_DEPARTURES_PATH = ROOT / "data/raw/bmtc/stop_weekday_departures.csv"
 PUBLIC_PARKS_PATH = OSM_DIR / "public_parks.geojson"
+KGIS_HEALTH_PATH = ROOT / "data/raw/official/kgis_health_centres.geojson"
 
 # What one unit of each category means, for labels in the API and UI.
 UNITS = {
     "schools": "schools",
-    "hospitals": "hospitals",
+    "public_hospitals": "public hospitals and health centres",
+    "private_hospitals": "private hospitals",
     "parks": "hectares of public park",
     "bus_stops": "weekday bus departures",
     "metro_stations": "metro stations",
 }
+
+
+# Name patterns that mark an OSM hospital as public. Deliberately specific:
+# a bare "Maternity Home" or "Nursing Home" is usually private, so only
+# "Government Maternity ..." / "BBMP Maternity ..." count.
+PUBLIC_HOSPITAL_NAME = re.compile(
+    r"\b(govt|government|e\.?s\.?i\.?|employees'? state insurance|bbmp|corporation|referral|"
+    r"general hospital|phc|uphc|chc|primary health|community health|"
+    r"victoria hospital|bowring|vani vilas|minto|nimhans|jayadeva|kidwai|institute of nephro|"
+    r"rajiv gandhi institute|sanjay gandhi|ghousia|hsis|isolation hospital|epidemic|"
+    r"command hospital|military|railway hospital|police)\b",
+    re.I,
+)
+DUPLICATE_M = 150.0
+
+
+def _is_public_osm_hospital(props: dict) -> bool:
+    # Only "government" is trusted: mappers often use operator:type=public to
+    # mean "open to the public" (it's on a private dentist and two clinics).
+    op = (props.get("operator:type") or "").lower()
+    if op == "government":
+        return True
+    if op in ("private", "business"):
+        return False
+    return bool(PUBLIC_HOSPITAL_NAME.search(props.get("name") or ""))
+
+
+def _metres(a: tuple[float, float], b: tuple[float, float]) -> float:
+    """Equirectangular distance - plenty for a 150 m duplicate check."""
+    lat = math.radians((a[1] + b[1]) / 2)
+    dx = math.radians(b[0] - a[0]) * math.cos(lat)
+    dy = math.radians(b[1] - a[1])
+    return 6_371_000 * math.hypot(dx, dy)
+
+
+def hospital_split() -> dict[str, list[tuple[float, float, float]]]:
+    """(lon, lat, 1.0) points for public_hospitals and private_hospitals."""
+    kgis = [(lon, lat) for lon, lat, _ in _geojson_points(KGIS_HEALTH_PATH)]
+    public = [(lon, lat, 1.0) for lon, lat in kgis]
+    private = []
+    for feature in json.loads((OSM_DIR / "hospitals.geojson").read_text())["features"]:
+        if feature["geometry"]["type"] != "Point":
+            continue
+        lon, lat = feature["geometry"]["coordinates"]
+        props = feature["properties"]
+        if "veterinary" in (props.get("name") or "").lower():
+            continue  # not human healthcare
+        is_public = _is_public_osm_hospital(props)
+        near_kgis = any(_metres((lon, lat), k) <= DUPLICATE_M for k in kgis)
+        if near_kgis and (props.get("operator:type") or "").lower() not in ("private", "business"):
+            continue  # the same facility as a KGIS centre
+        (public if is_public else private).append((lon, lat, 1.0))
+    return {"public_hospitals": public, "private_hospitals": private}
 
 
 def is_operational_metro_station(props: dict) -> bool:
@@ -82,12 +149,10 @@ def weighted_points(category: str) -> list[tuple[float, float, float]]:
                     for r in csv.DictReader(f)]
     if category == "metro_stations":
         return _geojson_points(OSM_DIR / "metro_stations.geojson", is_operational_metro_station)
-    if category == "hospitals":
-        return _geojson_points(OSM_DIR / "hospitals.geojson")
+    if category in ("public_hospitals", "private_hospitals"):
+        return hospital_split()[category]
     raise ValueError(f"{category} is not a point category")
 
-
-KGIS_HEALTH_PATH = ROOT / "data/raw/official/kgis_health_centres.geojson"
 
 
 def engine_points(facility_type: str) -> list[tuple[float, float, float]]:
@@ -103,16 +168,3 @@ def engine_points(facility_type: str) -> list[tuple[float, float, float]]:
         return _geojson_points(KGIS_HEALTH_PATH)
     return weighted_points(facility_type)
 
-
-def facility_lonlats(category: str) -> list[tuple[float, float]]:
-    """(lon, lat) of every existing facility in a category - for distance
-    work (the Recommendation Engine). Each park is represented by a point
-    guaranteed to lie inside its polygon (a centroid isn't, for odd shapes)."""
-    if category != "parks":
-        return [(lon, lat) for lon, lat, _ in weighted_points(category)]
-    from shapely.geometry import shape  # lazy: only the recommender needs it here
-    out = []
-    for geom in park_polygons():
-        p = shape(geom).representative_point()
-        out.append((p.x, p.y))
-    return out

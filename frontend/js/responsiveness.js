@@ -1,4 +1,4 @@
-// Plain-language wording for the Governance sub-metrics, shared by the ward,
+// Plain-language wording for the Responsiveness sub-metrics, shared by the ward,
 // departments and anomalies pages so the same number is never described two
 // different ways. Methodology: scripts/grievance_metrics.py.
 //

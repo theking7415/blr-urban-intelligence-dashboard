@@ -14,7 +14,7 @@ Per category, per ward:
                   catchment (before sharing it with anyone) - context only.
   {cat}_nearest_m the typical resident's straight-line distance to the
                   nearest facility - context only.
-Units: schools / hospitals / metro stations are facilities; bus stops are
+Units: schools / public hospitals / private hospitals / metro stations are facilities; bus stops are
 weekday bus departures; parks are hectares of public park. Population is the
 2011 Census (backend/population.py).
 
@@ -24,7 +24,8 @@ Scoring (unchanged from before 2SFCA):
     can't compress everyone else;
   - Transport = 0.65 bus + 0.35 metro (bus is citywide coverage; metro is
     high-value but sparse);
-  - Accessibility = equal 25% of Schools, Hospitals, Parks, Transport.
+  - Accessibility = 25% Schools, 12.5% Public hospitals, 12.5% Private
+    hospitals, 25% Parks, 25% Transport (CATEGORY_WEIGHTS).
 
 Also writes data/processed/access_grid.npz - the grid, supplies and per-cell
 access - which compute_foresight.py and backend/recommender.py build on.
@@ -50,7 +51,11 @@ BOUNDARIES_PATH = ROOT / "data/boundaries/198wards.geojson"
 OUT_PATH = ROOT / "data/processed/accessibility_scores.csv"
 
 P95_CAP = 95
-CATEGORY_WEIGHTS = {"schools": 0.25, "hospitals": 0.25, "parks": 0.25, "transport": 0.25}
+# Hospitals were split into public and private on 2026-11-22. Healthcare keeps
+# its original 25% share, divided equally, so the split doesn't quietly
+# reweight schools, parks or transport.
+CATEGORY_WEIGHTS = {"schools": 0.25, "public_hospitals": 0.125, "private_hospitals": 0.125,
+                    "parks": 0.25, "transport": 0.25}
 TRANSPORT_WEIGHTS = {"bus_stops": 0.65, "metro_stations": 0.35}
 RAW_CATEGORIES = am.CATEGORIES
 

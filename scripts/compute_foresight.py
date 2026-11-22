@@ -4,7 +4,7 @@ module — README's "which wards are on track to become underserved?".
 
 Per README § Scoring methodology, Foresight runs on **population growth and
 current infrastructure levels only**. It deliberately does NOT read the
-Governance Score: grievance data is far more recent and far more volatile than
+Responsiveness Score: grievance data is far more recent and far more volatile than
 the facility/census data this projects forward, and blending the two would
 make a long-horizon risk indicator swing on six months of complaint counts.
 
@@ -93,11 +93,11 @@ THE MODEL
    case the Accessibility Score cannot surface on its own.
 
 NOTE ON POLARITY: this is the only score in the platform where HIGHER IS
-WORSE. Every other score (Accessibility, Governance, Livability) is
+WORSE. Every other score (Accessibility, Responsiveness) is
 higher = better. The frontend gives Foresight its own colour ramp for exactly
 this reason — see frontend/js/colors.js.
 
-Coverage: all 198 wards. Unlike Governance/Livability (195), this needs only
+Coverage: all 198 wards. Unlike Responsiveness (195), this needs only
 the boundary file and the accessibility CSV, both of which cover every ward.
 
 Output: data/processed/foresight_risk.csv (one row per ward).
@@ -118,7 +118,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from backend import access_model as am  # noqa: E402
-from compute_accessibility import combine, robust_score  # noqa: E402
+from compute_accessibility import CATEGORY_WEIGHTS, combine, robust_score  # noqa: E402
 BOUNDARIES_PATH = ROOT / "data/boundaries/198wards.geojson"
 ACCESSIBILITY_PATH = ROOT / "data/processed/accessibility_scores.csv"
 OUT_PATH = ROOT / "data/processed/foresight_risk.csv"
@@ -133,7 +133,7 @@ THRESHOLDS_PATH = ROOT / "data/processed/foresight_thresholds.json"
 # itself - imported, not mirrored, so the two can't drift apart.
 P95_CAP = 95  # also used for the erosion cap below
 RAW_CATEGORIES = am.CATEGORIES
-CATEGORIES = ["schools", "hospitals", "parks", "transport"]
+CATEGORIES = list(CATEGORY_WEIGHTS)  # headline categories, incl. transport
 
 # --- Growth Pressure --------------------------------------------------------
 GROWTH_WEIGHTS = {"density_headroom": 0.70, "peripherality": 0.30}

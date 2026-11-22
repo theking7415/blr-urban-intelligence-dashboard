@@ -1,12 +1,12 @@
 """
 Computes per-department performance rankings (0-100 Department Score) from
 BBMP grievance data, for the /departments page (README § Website structure -
-"Department performance rankings from governance data").
+"Department performance rankings from responsiveness data").
 
     Department = 0.60 x Complaint Backlog + 0.40 x Trend
 
 Complaint Backlog and Trend come from scripts/grievance_metrics.py (shared
-with compute_governance.py) - see that file for definitions and validation.
+with compute_responsiveness.py) - see that file for definitions and validation.
 
 Decisions specific to departments (revised 2026-11-11):
 

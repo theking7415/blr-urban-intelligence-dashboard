@@ -1,6 +1,6 @@
 """
-Complaint metrics shared by compute_governance.py (per ward) and
-compute_departments.py (per department), so "ward governance" and
+Complaint metrics shared by compute_responsiveness.py (per ward) and
+compute_departments.py (per department), so "ward responsiveness" and
 "department performance" stay one methodology applied at two levels.
 
 Two metrics live here. Both replaced earlier definitions on 2026-11-11, and
@@ -59,7 +59,7 @@ the reasons are recorded because each replacement was forced by the data:
    The old trend compared the last 6 months with the 6 before. With the data
    ending 2025-06-19, the earlier window always contained the monsoon (when
    drainage, pothole and tree-fall complaints spike), so seasonality, not
-   governance, drove it. Year-on-year windows fix that.
+   responsiveness, drove it. Year-on-year windows fix that.
 
    But year-on-year exposed a second problem: citywide complaint volume rose
    70% (148,571 -> 252,124) as use of BBMP's channels grew, so under a plain

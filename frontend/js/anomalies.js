@@ -70,7 +70,7 @@ function flagDetail(ward, flag) {
 }
 
 function anomalyRow(ward) {
-  const color = colorForAccessibilityScore(ward.governance_score);
+  const color = colorForAccessibilityScore(ward.responsiveness_score);
   const flagPills = ward.flags
     .map((f) => `<span class="anomaly-flag anomaly-flag--${f}">${FLAG_LABELS[f] || f}</span>`)
     .join("");
@@ -78,12 +78,12 @@ function anomalyRow(ward) {
 
   return `
     <div class="anomaly-row">
-      <div class="anomaly-row__badge" style="background:${color}">${ward.governance_score.toFixed(0)}</div>
+      <div class="anomaly-row__badge" style="background:${color}">${ward.responsiveness_score.toFixed(0)}</div>
       <div class="anomaly-row__main">
         <div class="anomaly-row__head">
           <a class="anomaly-row__ward" href="ward.html?ward=${ward.ward_no}">${ward.ward_name}</a>
           <span class="anomaly-row__wardno">Ward ${ward.ward_no}</span>
-          <span class="anomaly-row__severity">Governance score ${ward.governance_score.toFixed(0)}/100</span>
+          <span class="anomaly-row__severity">Responsiveness score ${ward.responsiveness_score.toFixed(0)}/100</span>
         </div>
         <div class="anomaly-row__flags">${flagPills}</div>
         <ul class="anomaly-row__detail">${flagDetails}</ul>
@@ -100,7 +100,7 @@ function render(anomalies) {
   }
   const rows = anomalies.map(anomalyRow).join("");
   content.innerHTML = `<div class="anomaly-list">${rows}</div>`;
-  legend.innerHTML = buildScoreLegendHTML("Governance score colour key");
+  legend.innerHTML = buildScoreLegendHTML("Responsiveness score colour key");
   legend.hidden = false;
 }
 

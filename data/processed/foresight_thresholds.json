@@ -1,12 +1,13 @@
 {
   "growth_pressure_p80": 70.52,
-  "service_erosion_p80": 21.34,
-  "projected_accessibility_p20": 27.25,
-  "current_accessibility_median": 47.7,
-  "projected_accessibility_median": 32.37,
+  "service_erosion_p80": 20.47,
+  "projected_accessibility_p20": 26.11,
+  "current_accessibility_median": 46.68,
+  "projected_accessibility_median": 32.11,
   "category_projected_p20": {
     "schools": 37.43,
-    "hospitals": 32.17,
+    "public_hospitals": 21.9,
+    "private_hospitals": 33.42,
     "parks": 5.64,
     "transport": 11.75
   },
@@ -14,9 +15,10 @@
     "rapid_growth": 40,
     "steep_erosion": 40,
     "projected_shortfall": 40,
-    "slips_behind": 22,
+    "slips_behind": 21,
     "schools_shortfall": 40,
-    "hospitals_shortfall": 40,
+    "public_hospitals_shortfall": 40,
+    "private_hospitals_shortfall": 39,
     "parks_shortfall": 0,
     "transport_shortfall": 6
   },

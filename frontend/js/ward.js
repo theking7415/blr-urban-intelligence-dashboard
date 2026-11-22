@@ -9,7 +9,7 @@ function showError(message) {
 }
 
 // Generic score card: label, headline score with a coloured bar, and a detail
-// line — shared shape for both Accessibility categories and Governance metrics
+// line — shared shape for both Accessibility categories and Responsiveness metrics
 // so the two breakdown sections look identical.
 function scoreCard(label, score, detail) {
   const color = colorForAccessibilityScore(score);
@@ -44,11 +44,11 @@ function renderCategoryCard(cat) {
   return scoreCard(cat.label, cat.score, detail);
 }
 
-// Governance's three sub-metrics aren't array-shaped from the API (they're
+// Responsiveness's three sub-metrics aren't array-shaped from the API (they're
 // named fields: backlog/volume/trend), so build the same {label, score,
 // detail} shape by hand rather than looping like the accessibility categories.
-function governanceMetricCards(governance) {
-  const { backlog, volume, trend } = governance;
+function responsivenessMetricCards(responsiveness) {
+  const { backlog, volume, trend } = responsiveness;
   const backlogDetail = backlogPhrase(backlog);
 
   const per1k = (x) => (x / 10).toFixed(0);
@@ -71,57 +71,27 @@ function governanceMetricCards(governance) {
   ].join("");
 }
 
-// Livability hero: a normal score-hero badge if the ward has a score, or the
-// same muted placeholder as Governance for the wards it can't be computed
-// for — Livability is only defined where both components exist (see
-// scripts/compute_livability.py).
-function livabilityHero(livability) {
-  if (!livability) {
-    return `
-      <div class="score-hero score-hero--muted">
-        <div class="score-hero__badge score-hero__badge--muted">—</div>
-        <div>
-          <p class="score-hero__label">Livability Score</p>
-          <p class="score-hero__note">Needs both Accessibility and Governance scores, and this ward has no
-            Governance score (see below).</p>
-        </div>
-      </div>
-    `;
-  }
-  const color = colorForAccessibilityScore(livability.livability_score);
-  return `
-    <div class="score-hero score-hero--headline">
-      <div class="score-hero__badge" style="background:${color}">${livability.livability_score.toFixed(0)}</div>
-      <div>
-        <p class="score-hero__label">Livability Score</p>
-        <p class="score-hero__note">A simple average of this ward's Accessibility and Governance scores — a
-          quick first read, never the last word. See both components alongside it.</p>
-      </div>
-    </div>
-  `;
-}
-
-// Governance hero: a normal score-hero badge if the ward has a score, or a
+// Responsiveness hero: a normal score-hero badge if the ward has a score, or a
 // muted placeholder (same dashed treatment as the roadmap note) for the small
 // number of wards with no grievance records under this name — see CLAUDE.md.
-function governanceHero(governance) {
-  if (!governance) {
+function responsivenessHero(responsiveness) {
+  if (!responsiveness) {
     return `
       <div class="score-hero score-hero--muted">
         <div class="score-hero__badge score-hero__badge--muted">—</div>
         <div>
-          <p class="score-hero__label">Governance Score</p>
+          <p class="score-hero__label">Responsiveness Score</p>
           <p class="score-hero__note">No grievance records are matched to this ward by name, so it isn't scored.</p>
         </div>
       </div>
     `;
   }
-  const color = colorForAccessibilityScore(governance.governance_score);
+  const color = colorForAccessibilityScore(responsiveness.responsiveness_score);
   return `
     <div class="score-hero">
-      <div class="score-hero__badge" style="background:${color}">${governance.governance_score.toFixed(0)}</div>
+      <div class="score-hero__badge" style="background:${color}">${responsiveness.responsiveness_score.toFixed(0)}</div>
       <div>
-        <p class="score-hero__label">Governance Score</p>
+        <p class="score-hero__label">Responsiveness Score</p>
         <p class="score-hero__note">How well complaints from this ward get dealt with: how many are still
           unresolved months later, how many people complain, and whether complaints are rising faster or
           slower than in the rest of the city. Higher is better. Details below.</p>
@@ -222,15 +192,15 @@ function foresightSection(foresight) {
   `;
 }
 
-function render(wardFeature, accessibility, governance, livability, foresight) {
+function render(wardFeature, accessibility, responsiveness, foresight) {
   const props = wardFeature.properties;
   const population = Math.round(props.POP_TOTAL).toLocaleString("en-IN");
   const accColor = colorForAccessibilityScore(accessibility.accessibility_score);
   const categoryCards = accessibility.categories.map(renderCategoryCard).join("");
-  const governanceSection = governance
+  const responsivenessSection = responsiveness
     ? `
-      <h2 class="section-heading">Governance breakdown</h2>
-      <div class="category-grid">${governanceMetricCards(governance)}</div>
+      <h2 class="section-heading">Responsiveness breakdown</h2>
+      <div class="category-grid">${responsivenessMetricCards(responsiveness)}</div>
     `
     : "";
 
@@ -246,10 +216,6 @@ function render(wardFeature, accessibility, governance, livability, foresight) {
       <dt>Reservation</dt><dd>${props.RESERVATIO}</dd>
     </dl>
 
-    <!-- Livability is never shown on its own — its two components sit
-         right beside it (README § Livability Score). -->
-    ${livabilityHero(livability)}
-
     <div class="score-hero-grid">
       <div class="score-hero">
         <div class="score-hero__badge" style="background:${accColor}">${accessibility.accessibility_score.toFixed(0)}</div>
@@ -260,13 +226,13 @@ function render(wardFeature, accessibility, governance, livability, foresight) {
             wards in Bengaluru. ${Plain.standing(accessibility.wards_better_served, accessibility.wards_total, accessibility.wards_worse_served)}</p>
         </div>
       </div>
-      ${governanceHero(governance)}
+      ${responsivenessHero(responsiveness)}
     </div>
 
     <h2 class="section-heading">Accessibility breakdown</h2>
     <div class="category-grid">${categoryCards}</div>
 
-    ${governanceSection}
+    ${responsivenessSection}
 
     ${foresightSection(foresight)}
 
@@ -306,25 +272,16 @@ async function fetchJSON(url, timeoutMs = 12000) {
 
 // A 404 here is expected (a few wards have no matching grievance records —
 // see CLAUDE.md), so it resolves to null instead of failing the whole page.
-async function fetchGovernanceOrNull(wardNo) {
-  const res = await fetchWithTimeout(`${API_BASE}/api/governance/${wardNo}`);
+async function fetchResponsivenessOrNull(wardNo) {
+  const res = await fetchWithTimeout(`${API_BASE}/api/responsiveness/${wardNo}`);
   if (res.status === 404) return null;
-  if (!res.ok) throw new Error(`/api/governance/${wardNo} returned ${res.status}`);
-  return await res.json();
-}
-
-// Same 404-tolerant shape as fetchGovernanceOrNull — Livability is only
-// defined for wards with both components (see scripts/compute_livability.py).
-async function fetchLivabilityOrNull(wardNo) {
-  const res = await fetchWithTimeout(`${API_BASE}/api/livability/${wardNo}`);
-  if (res.status === 404) return null;
-  if (!res.ok) throw new Error(`/api/livability/${wardNo} returned ${res.status}`);
+  if (!res.ok) throw new Error(`/api/responsiveness/${wardNo} returned ${res.status}`);
   return await res.json();
 }
 
 // Every ward has a Foresight row (the model needs only boundaries +
 // accessibility, both of which cover all 198), so a 404 here is not expected
-// the way it is for governance/livability — but it's still tolerated rather
+// the way it is for responsiveness — but it's still tolerated rather
 // than failing the whole page, since the rest of the profile is unaffected.
 async function fetchForesightOrNull(wardNo) {
   const res = await fetchWithTimeout(`${API_BASE}/api/foresight/${wardNo}`);
@@ -335,14 +292,13 @@ async function fetchForesightOrNull(wardNo) {
 
 async function loadWard(wardNo) {
   try {
-    const [wardFeature, accessibility, governance, livability, foresight] = await Promise.all([
+    const [wardFeature, accessibility, responsiveness, foresight] = await Promise.all([
       fetchJSON(`${API_BASE}/api/wards/${wardNo}`),
       fetchJSON(`${API_BASE}/api/accessibility/${wardNo}`),
-      fetchGovernanceOrNull(wardNo),
-      fetchLivabilityOrNull(wardNo),
+      fetchResponsivenessOrNull(wardNo),
       fetchForesightOrNull(wardNo),
     ]);
-    render(wardFeature, accessibility, governance, livability, foresight);
+    render(wardFeature, accessibility, responsiveness, foresight);
   } catch (err) {
     console.error("Failed to load ward profile:", err);
     const reason = err.name === "AbortError"

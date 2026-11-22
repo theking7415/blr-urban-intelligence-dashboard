@@ -91,10 +91,21 @@ const Plain = (() => {
   // category (or transport mode) from /api/accessibility/{ward}; per_10k is
   // the scored figure: supply within reach, shared among everyone who can
   // reach it (2SFCA).
+  // Singular / plural nouns per Accessibility category, for running text.
+  const ACCESS_NOUNS = {
+    schools: ["school", "schools"],
+    public_hospitals: ["public hospital or health centre", "public hospitals and health centres"],
+    private_hospitals: ["private hospital", "private hospitals"],
+    parks: ["park", "parks"],
+    bus_stops: ["bus stop", "bus stops"],
+    metro_stations: ["metro station", "metro stations"],
+  };
+
   function accessAmounts(cat, a) {
     const km = distance(a.catchment_m);
     const t = a.typical;
-    const nearest = `Nearest ${({ schools: "school", hospitals: "hospital", parks: "park", bus_stops: "bus stop", metro_stations: "metro station" })[cat]}
+    const [one, many] = ACCESS_NOUNS[cat];
+    const nearest = `Nearest ${one}
       for a typical resident: ${distance(a.nearest_m)} (typical ward: ${distance(t.nearest_m)}).`;
     let share;
     if (cat === "parks") {
@@ -106,10 +117,9 @@ const Plain = (() => {
       share = `Buses stopping within ${km}: about ${Math.round(a.per_10k / 10)} departures a weekday for
         every 1,000 residents who share them (typical ward: ${Math.round(t.per_10k / 10)}).`;
     } else if (a.per_10k <= 0) {
-      share = `No ${cat === "metro_stations" ? "metro station" : cat.slice(0, -1)} within ${km}.`;
+      share = `No ${one} within ${km}.`;
     } else {
-      const noun = cat === "metro_stations" ? "metro stations" : cat;
-      share = `${cap(noun)} within ${km}, shared with everyone else nearby: ${onePer(a.per_10k)}` +
+      share = `${cap(many)} within ${km}, shared with everyone else nearby: ${onePer(a.per_10k)}` +
         (t.per_10k > 0 ? ` (typical ward: ${onePer(t.per_10k).replace("1 for every ", "1 per ")}).` : ".");
     }
     return `${nearest} ${share}`;

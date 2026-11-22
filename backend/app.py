@@ -31,12 +31,10 @@ from backend.scoring import (
     all_anomalies,
     all_department_scores,
     all_ward_foresight_scores,
-    all_ward_governance_scores,
-    all_ward_livability_scores,
+    all_ward_responsiveness_scores,
     all_ward_scores,
     ward_foresight_score,
-    ward_governance_score,
-    ward_livability_score,
+    ward_responsiveness_score,
     ward_score,
 )
 
@@ -124,38 +122,21 @@ def get_ward_accessibility(ward_no: int) -> dict:
     return score
 
 
-@app.get("/api/governance")
-def get_governance() -> list[dict]:
-    """Per-ward governance scores (overall + backlog/volume/trend) for map colouring.
+@app.get("/api/responsiveness")
+def get_responsiveness() -> list[dict]:
+    """Per-ward responsiveness scores (overall + backlog/volume/trend) for map colouring.
 
-    Only 195 of 198 wards are scored — see backend/data.py load_governance().
+    Only 195 of 198 wards are scored — see backend/data.py load_responsiveness().
     """
-    return all_ward_governance_scores()
+    return all_ward_responsiveness_scores()
 
 
-@app.get("/api/governance/{ward_no}")
-def get_ward_governance(ward_no: int) -> dict:
-    """Full governance breakdown for one ward — counts, rates, trend windows, sub-scores."""
-    score = ward_governance_score(ward_no)
+@app.get("/api/responsiveness/{ward_no}")
+def get_ward_responsiveness(ward_no: int) -> dict:
+    """Full responsiveness breakdown for one ward — counts, rates, trend windows, sub-scores."""
+    score = ward_responsiveness_score(ward_no)
     if score is None:
-        raise HTTPException(status_code=404, detail=f"No governance score for WARD_NO={ward_no}")
-    return score
-
-
-@app.get("/api/livability")
-def get_livability() -> list[dict]:
-    """Per-ward Livability scores (Accessibility/Governance average) — the
-    map's default colouring layer. Only 195 of 198 wards are scored (same set
-    as Governance — see backend/data.py load_governance())."""
-    return all_ward_livability_scores()
-
-
-@app.get("/api/livability/{ward_no}")
-def get_ward_livability(ward_no: int) -> dict:
-    """Livability Score for one ward, alongside its Accessibility/Governance components."""
-    score = ward_livability_score(ward_no)
-    if score is None:
-        raise HTTPException(status_code=404, detail=f"No livability score for WARD_NO={ward_no}")
+        raise HTTPException(status_code=404, detail=f"No responsiveness score for WARD_NO={ward_no}")
     return score
 
 
@@ -187,7 +168,7 @@ def get_departments() -> list[dict]:
 
 @app.get("/api/anomalies")
 def get_anomalies() -> list[dict]:
-    """Currently-flagged governance anomalies, most severe first."""
+    """Currently-flagged responsiveness anomalies, most severe first."""
     return all_anomalies()
 
 
@@ -236,7 +217,7 @@ def post_assistant_question(body: AssistantQuestion) -> dict:
 def get_grievance_summary() -> dict:
     """Citywide grievance totals — by year and by department (`category`).
 
-    Ward-level breakdowns belong to the Governance module (Phase 3), not here.
+    Ward-level breakdowns belong to the Responsiveness module (Phase 3), not here.
     Precomputed by scripts/summarise_grievances.py (rerun by
     merge_grievance_data.py), so the server never loads the full dataset.
     """

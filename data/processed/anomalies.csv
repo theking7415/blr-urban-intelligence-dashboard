@@ -1,4 +1,4 @@
-ward_no,ward_name,population,complaints_per_10k,complaints_per_10k_zscore,backlog_open,backlog_eligible,backlog_rate,backlog_expected_rate,backlog_ratio,backlog_zscore,recent_complaints,prior_complaints,trend_delta_pct,relative_trend_pct,trend_city_change_pct,trend_zscore,governance_score,flags,severity
+ward_no,ward_name,population,complaints_per_10k,complaints_per_10k_zscore,backlog_open,backlog_eligible,backlog_rate,backlog_expected_rate,backlog_ratio,backlog_zscore,recent_complaints,prior_complaints,trend_delta_pct,relative_trend_pct,trend_city_change_pct,trend_zscore,responsiveness_score,flags,severity
 136,Jagajivanaramnagar,38639.0,256.994,-1.25,1,773,0.0013,0.0095,0.634,-0.43,533,159,235.22,74.2,69.7,3.87,52.74,worsening_trend,3.87
 59,Maruthi Seva Nagar,40362.0,955.602,0.54,27,3443,0.0078,0.0247,0.39,-1.66,1837,609,201.64,71.85,69.7,3.77,49.3,worsening_trend,3.77
 197,Vasanthpura,62057.0,1544.387,1.2,484,8404,0.0576,0.018,3.067,3.54,2798,1462,91.38,12.35,69.7,0.88,22.01,high_backlog,3.54

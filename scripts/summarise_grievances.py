@@ -29,7 +29,7 @@ def _counts(series) -> dict:
 
 def summarise(df) -> dict:
     """Citywide totals, by year and by department (`category`) and status.
-    Ward-level breakdowns belong to the Governance module, not here."""
+    Ward-level breakdowns belong to the Responsiveness module, not here."""
     return {
         "total_complaints": int(len(df)),
         "date_range": {

@@ -1,4 +1,4 @@
-ward_no,ward_name,population,total_complaints,excluded_complaints,backlog_eligible,backlog_open,backlog_rate,backlog_expected_rate,backlog_ratio,backlog_score,complaints_per_10k,volume_score,recent_complaints,prior_complaints,trend_delta_pct,relative_trend_pct,trend_city_change_pct,trend_score,governance_score
+ward_no,ward_name,population,total_complaints,excluded_complaints,backlog_eligible,backlog_open,backlog_rate,backlog_expected_rate,backlog_ratio,backlog_score,complaints_per_10k,volume_score,recent_complaints,prior_complaints,trend_delta_pct,relative_trend_pct,trend_city_change_pct,trend_score,responsiveness_score
 1,Kempegowda Ward,34783.0,3860,130,3283,44,0.0134,0.0216,0.668,64.57,1109.738,44.63,1388,725,91.45,11.99,69.7,38.01,50.62
 2,Chowdeswari Ward,36602.0,1669,77,1424,13,0.0091,0.0214,0.568,70.43,455.986,77.25,491,332,47.89,-11.17,69.7,61.17,69.7
 4,Yelahanka Satellite Town,41986.0,4426,166,3901,26,0.0067,0.0197,0.414,81.78,1054.161,47.4,1263,729,73.25,1.96,69.7,48.04,61.34

@@ -20,7 +20,8 @@ const FORESIGHT_FLAG_LABELS = {
   projected_shortfall: "Likely to end up underserved",
   slips_behind: "Fine today, behind tomorrow",
   schools_shortfall: "Schools gap ahead",
-  hospitals_shortfall: "Hospitals gap ahead",
+  public_hospitals_shortfall: "Public hospitals gap ahead",
+  private_hospitals_shortfall: "Private hospitals gap ahead",
   parks_shortfall: "Parks gap ahead",
   transport_shortfall: "Transport gap ahead",
 };
@@ -29,7 +30,8 @@ const FORESIGHT_FLAG_LABELS = {
 // "Hospitals access" and "new transport are" both read wrong otherwise.
 const FORESIGHT_CATEGORY_NOUNS = {
   schools: { access: "School", plural: "schools" },
-  hospitals: { access: "Hospital", plural: "hospitals" },
+  public_hospitals: { access: "Public hospital", plural: "public hospitals and health centres" },
+  private_hospitals: { access: "Private hospital", plural: "private hospitals" },
   parks: { access: "Park", plural: "parks" },
   transport: { access: "Transport", plural: "transport links" },
 };
@@ -98,7 +100,7 @@ function foresightFlagExplanation(f, flag) {
       this. ${citywide.counts.slips_behind} of 198 wards are in the same position.`;
   }
 
-  const categoryFlag = flag.match(/^(schools|hospitals|parks|transport)_shortfall$/);
+  const categoryFlag = flag.match(/^(schools|public_hospitals|private_hospitals|parks|transport)_shortfall$/);
   if (categoryFlag) {
     const key = categoryFlag[1];
     const cat = f.categories.find((c) => c.category === key);

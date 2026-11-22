@@ -17,23 +17,28 @@ from backend.osm import UNITS
 # Mirrors backend/access_model.CATCHMENT_M without importing numpy into the
 # request path; tests in that module's consumers would catch drift, and
 # scripts/compute_accessibility.py asserts they match on every run.
-CATCHMENT_M = {"schools": 2000.0, "hospitals": 5000.0, "parks": 1000.0,
-               "bus_stops": 800.0, "metro_stations": 2000.0}
+CATCHMENT_M = {"schools": 2000.0, "public_hospitals": 5000.0, "private_hospitals": 5000.0,
+               "parks": 1000.0, "bus_stops": 800.0, "metro_stations": 2000.0}
 from backend.data import (
     load_accessibility,
     load_anomalies,
     load_departments,
     load_foresight,
     load_foresight_thresholds,
-    load_governance,
-    load_livability,
+    load_responsiveness,
 )
+
+# Headline categories in display order. Hospitals are two categories since
+# 2026-11-22 (public / private - see backend/osm.py for how they're split).
+POINT_CATEGORIES = ("schools", "public_hospitals", "private_hospitals", "parks")
+HEADLINE_CATEGORIES = (*POINT_CATEGORIES, "transport")
 
 # Categories as presented in the UI. Transport is a derived blend of the two
 # transit sub-scores (65% bus, 35% metro); its breakdown lists both modes.
 CATEGORY_LABELS = {
     "schools": "Schools",
-    "hospitals": "Hospitals",
+    "public_hospitals": "Public hospitals",
+    "private_hospitals": "Private hospitals",
     "parks": "Parks",
     "transport": "Transport",
 }
@@ -95,7 +100,7 @@ def _category_breakdown(row) -> list[dict]:
 
     out = [
         {"category": cat, "label": CATEGORY_LABELS[cat], **amounts(cat)}
-        for cat in ("schools", "hospitals", "parks")
+        for cat in POINT_CATEGORIES
     ]
     transport = float(row["transport_score"])
     out.append({
@@ -117,10 +122,7 @@ def all_ward_scores() -> list[dict]:
             "ward_no": int(r["ward_no"]),
             "ward_name": r["ward_name"],
             "accessibility_score": float(r["accessibility_score"]),
-            "schools_score": float(r["schools_score"]),
-            "hospitals_score": float(r["hospitals_score"]),
-            "parks_score": float(r["parks_score"]),
-            "transport_score": float(r["transport_score"]),
+            **{f"{cat}_score": float(r[f"{cat}_score"]) for cat in HEADLINE_CATEGORIES},
         }
         for r in load_accessibility()
     ]
@@ -170,39 +172,39 @@ def _trend_fields(row: dict) -> dict:
     }
 
 
-def all_ward_governance_scores() -> list[dict]:
-    """Compact per-ward scores for the map's governance colouring layer."""
+def all_ward_responsiveness_scores() -> list[dict]:
+    """Compact per-ward scores for the map's responsiveness colouring layer."""
     return [
         {
             "ward_no": int(r["ward_no"]),
             "ward_name": r["ward_name"],
-            "governance_score": float(r["governance_score"]),
+            "responsiveness_score": float(r["responsiveness_score"]),
             "backlog_score": float(r["backlog_score"]),
             "volume_score": float(r["volume_score"]),
             "trend_score": float(r["trend_score"]),
         }
-        for r in load_governance()
+        for r in load_responsiveness()
     ]
 
 
 def typical_complaints_per_10k() -> float:
     """Median ward's complaints per 10,000 residents, 2020-2025."""
-    return round(_median(float(r["complaints_per_10k"]) for r in load_governance()), 1)
+    return round(_median(float(r["complaints_per_10k"]) for r in load_responsiveness()), 1)
 
 
-def ward_governance_score(ward_no: int) -> dict | None:
-    """Full governance breakdown for a single ward, or None if not scored.
+def ward_responsiveness_score(ward_no: int) -> dict | None:
+    """Full responsiveness breakdown for a single ward, or None if not scored.
 
-    Not every ward has a row here — see load_governance().
+    Not every ward has a row here — see load_responsiveness().
     """
-    row = next((r for r in load_governance() if int(r["ward_no"]) == ward_no), None)
+    row = next((r for r in load_responsiveness() if int(r["ward_no"]) == ward_no), None)
     if row is None:
         return None
     return {
         "ward_no": int(row["ward_no"]),
         "ward_name": row["ward_name"],
         "population": int(row["population"]),
-        "governance_score": float(row["governance_score"]),
+        "responsiveness_score": float(row["responsiveness_score"]),
         "backlog": _backlog_fields(row),
         "volume": {
             "score": float(row["volume_score"]),
@@ -211,38 +213,6 @@ def ward_governance_score(ward_no: int) -> dict | None:
             "typical_complaints_per_10k": typical_complaints_per_10k(),
         },
         "trend": _trend_fields(row),
-    }
-
-
-def all_ward_livability_scores() -> list[dict]:
-    """Compact per-ward scores for the map's Livability colouring layer (the
-    map's default view — see README § Livability Score)."""
-    return [
-        {
-            "ward_no": int(r["ward_no"]),
-            "ward_name": r["ward_name"],
-            "livability_score": float(r["livability_score"]),
-            "accessibility_score": float(r["accessibility_score"]),
-            "governance_score": float(r["governance_score"]),
-        }
-        for r in load_livability()
-    ]
-
-
-def ward_livability_score(ward_no: int) -> dict | None:
-    """Livability Score for a single ward, alongside its two components -
-    the ward page must always show the blend next to what it's made of, per
-    README (never the headline number on its own)."""
-    row = next((r for r in load_livability() if int(r["ward_no"]) == ward_no), None)
-    if row is None:
-        return None
-    return {
-        "ward_no": int(row["ward_no"]),
-        "ward_name": row["ward_name"],
-        "population": int(row["population"]),
-        "livability_score": float(row["livability_score"]),
-        "accessibility_score": float(row["accessibility_score"]),
-        "governance_score": float(row["governance_score"]),
     }
 
 
@@ -273,7 +243,7 @@ def all_department_scores() -> list[dict]:
 
 
 def all_anomalies() -> list[dict]:
-    """Currently-flagged governance anomalies, already sorted most-severe
+    """Currently-flagged responsiveness anomalies, already sorted most-severe
     first by scripts/compute_anomalies.py. Each entry's `flags` list names
     which metric(s) triggered it — see that script for thresholds."""
     return [
@@ -281,7 +251,7 @@ def all_anomalies() -> list[dict]:
             "ward_no": int(r["ward_no"]),
             "ward_name": r["ward_name"],
             "population": int(r["population"]),
-            "governance_score": float(r["governance_score"]),
+            "responsiveness_score": float(r["responsiveness_score"]),
             "severity": float(r["severity"]),
             "flags": [f for f in r["flags"].split(";") if f],
             "complaints_per_10k": float(r["complaints_per_10k"]),
@@ -331,10 +301,11 @@ FORESIGHT_FLAG_DEFINITIONS = {
     "slips_behind": (
         "Above the citywide median for accessibility today, below the projected "
         "median after growth. The signature Foresight case: a ward that looks "
-        "adequately served on today's map and will not be. Only 16 wards do this."
+        "adequately served on today's map and will not be."
     ),
     "schools_shortfall": "Projected school access lands in the worst-served fifth of wards.",
-    "hospitals_shortfall": "Projected hospital access lands in the worst-served fifth of wards.",
+    "public_hospitals_shortfall": "Projected public hospital access lands in the worst-served fifth of wards.",
+    "private_hospitals_shortfall": "Projected private hospital access lands in the worst-served fifth of wards.",
     "parks_shortfall": "Projected park access lands in the worst-served fifth of wards.",
     "transport_shortfall": "Projected transport access lands in the worst-served fifth of wards.",
 }
@@ -350,7 +321,7 @@ FORESIGHT_METHOD_NOTE = (
     "facilities fixed, and recomputes the Accessibility Score against the same 0-100 "
     "caps used for the published score. Growth Pressure is a structural proxy, not a "
     "demographic forecast: no ward-level population projection exists for Bengaluru. "
-    "Foresight reads facility and census data only — the Governance Score is "
+    "Foresight reads facility and census data only — the Responsiveness Score is "
     "deliberately not an input, because grievance data is far more recent and "
     "volatile than the data being projected."
 )
@@ -443,7 +414,7 @@ def ward_foresight_score(ward_no: int) -> dict | None:
                 "projected_score": float(row[f"projected_{cat}_score"]),
                 "erosion": round(float(row[f"{cat}_score"]) - float(row[f"projected_{cat}_score"]), 2),
             }
-            for cat in ("schools", "hospitals", "parks", "transport")
+            for cat in HEADLINE_CATEGORIES
         ],
         # Citywide cutoffs this ward's flags were judged against, so the
         # frontend can say what "rapid" or "slips behind" means in numbers.

@@ -24,8 +24,7 @@ BOUNDARIES_PATH = ROOT / "data/boundaries/198wards.geojson"
 OSM_DIR = ROOT / "data/raw/osm"
 GRIEVANCE_SUMMARY_PATH = ROOT / "data/processed/grievance_summary.json"
 ACCESSIBILITY_PATH = ROOT / "data/processed/accessibility_scores.csv"
-GOVERNANCE_PATH = ROOT / "data/processed/governance_scores.csv"
-LIVABILITY_PATH = ROOT / "data/processed/livability_scores.csv"
+RESPONSIVENESS_PATH = ROOT / "data/processed/responsiveness_scores.csv"
 DEPARTMENTS_PATH = ROOT / "data/processed/department_scores.csv"
 ANOMALIES_PATH = ROOT / "data/processed/anomalies.csv"
 FORESIGHT_PATH = ROOT / "data/processed/foresight_risk.csv"
@@ -113,22 +112,14 @@ def load_accessibility() -> tuple[dict, ...]:
 
 
 @lru_cache
-def load_governance() -> tuple[dict, ...]:
-    """Per-ward governance scores from scripts/compute_governance.py.
+def load_responsiveness() -> tuple[dict, ...]:
+    """Per-ward responsiveness scores from scripts/compute_responsiveness.py.
 
     Only 195 of 198 wards appear here — 2 have no boundary match (see
     ward_name_mapping.csv) and 3 more never appear in the grievance data at
     all (zero complaints filed under those ward names in 2020-2025).
     """
-    return _load_typed_csv(GOVERNANCE_PATH, int_cols={"ward_no"}, string_cols={"ward_name"})
-
-
-@lru_cache
-def load_livability() -> tuple[dict, ...]:
-    """Per-ward Livability scores from scripts/compute_livability.py — a
-    simple average of Accessibility + Governance, so only wards present in
-    both (the same 195) get a row here."""
-    return _load_typed_csv(LIVABILITY_PATH, int_cols={"ward_no"}, string_cols={"ward_name"})
+    return _load_typed_csv(RESPONSIVENESS_PATH, int_cols={"ward_no"}, string_cols={"ward_name"})
 
 
 @lru_cache
@@ -144,7 +135,7 @@ def load_departments() -> tuple[dict, ...]:
 
 @lru_cache
 def load_anomalies() -> tuple[dict, ...]:
-    """Currently-flagged governance anomalies from scripts/compute_anomalies.py.
+    """Currently-flagged responsiveness anomalies from scripts/compute_anomalies.py.
 
     Only flagged wards get a row (a worklist, not a per-ward score) — see
     that script's docstring for the z-score methodology and thresholds.
@@ -157,8 +148,8 @@ def load_foresight() -> tuple[dict, ...]:
     """Per-ward Infrastructure Risk Scores from scripts/compute_foresight.py.
 
     All 198 wards have a row — the model needs only the boundary file and the
-    accessibility CSV, both of which cover every ward (unlike Governance and
-    Livability, which cover 195).
+    accessibility CSV, both of which cover every ward (unlike Responsiveness,
+    which covers 195).
 
     Note `infrastructure_risk` is the platform's only HIGHER-IS-WORSE score.
     """

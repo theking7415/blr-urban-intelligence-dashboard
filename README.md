@@ -10,7 +10,7 @@ A decision-support website that measures how well Bengaluru's neighbourhoods are
 
 Bengaluru has thousands of open datasets and no easy way to make sense of them together. This platform brings four things into one place:
 
-**Livability.** At a glance, how good is life in this ward — a single score blending how well it's served and how well it's governed.
+**Service and responsiveness.** How well is this ward served by schools, hospitals, parks and transport, and how responsive is the city to its residents' complaints? Two separate scores, never blended into one.
 **Foresight.** Which wards are on track to become underserved?
 **Recommendation.** If the city can build five new schools and two hospitals, where should they go?
 **Understanding.** An AI assistant that explains any score using the real evidence behind it.
@@ -23,19 +23,19 @@ The site is built for urban planners, journalists, researchers, NGOs, and any ci
 
 ## The four modules
 
-### 1. Livability Score
-The map's default view. Every ward gets one headline score out of 100, giving a quick citywide read on how good life is there. It's a simple, clearly-labelled blend of two independently-computed scores underneath:
+### 1. Accessibility and Responsiveness
+Every ward gets two independent scores out of 100. They are deliberately **not** averaged into one headline number: two wards could land on the same blend for opposite reasons, so a single "livability" figure hid more than it showed (an earlier Livability Score was removed in November 2026 for that reason).
 
-- **Accessibility Score** — how easy it is to reach schools, hospitals, public transport, and parks, normalised by population so large wards don't win by default
-- **Governance Score** — how well civic services are actually running there, based on five years of public grievance data (2020–2025), including department rankings, complaint backlogs, and trend analysis over time
+- **Accessibility Score** — how easy it is to reach schools, public hospitals, private hospitals, public transport, and parks, normalised by population so large wards don't win by default. Public and private hospitals are separate categories, because who can use a hospital depends on whether they can pay
+- **Responsiveness Score** (called the Governance Score until November 2026) — how responsive the city is to residents' complaints, based on five years of public grievance data (2020–2025): complaint backlogs, complaint volume and trend over time, plus department rankings
 
-Users can toggle from the blended Livability view into either component on its own — the map never hides the two numbers behind the headline score. Click any ward to see the full breakdown.
+The map opens on Accessibility, with every score one click away. Click any ward to see the full breakdown.
 
 ### 2. Foresight
 A model that flags which wards are most likely to fall behind on infrastructure over the next few years, based on population growth trends and current service levels. Presented as a risk indicator, not a prediction.
 
 ### 3. Recommendation Engine
-The signature feature. Tell the platform how much you have to spend — *"five schools, two health centres, three parks, one metro station"* — and it suggests where to place them so the most people end up within walking distance of one. Results are shown on the map with the reasoning behind each choice, plus an impact report on what the plan achieves and what reaching nearly everyone would take. This runs on the Accessibility Score's underlying data, not the blended Livability number — see Scoring methodology below for why.
+The signature feature. Tell the platform how much you have to spend — *"five schools, two health centres, three parks, one metro station"* — and it suggests where to place them so the most people end up within walking distance of one. Results are shown on the map with the reasoning behind each choice, plus an impact report on what the plan achieves and what reaching nearly everyone would take. This runs on the Accessibility Score's underlying facility and population data — see Scoring methodology below.
 
 ### 4. AI Assistant
 A chat interface that explains any ward's scores in plain language, grounded in the platform's real computed metrics rather than guesses.
@@ -49,11 +49,11 @@ Everything is organised around one interactive map with layered information. The
 | Page | Purpose |
 |---|---|
 | `/` | Homepage — a single evocative hook, then a clear entry into each module |
-| `/map` | The main map. Opens on Livability by default, with toggles for Accessibility, Governance, Foresight, and Recommendation views |
+| `/map` | The main map. Opens on Accessibility by default, with toggles for Responsiveness, Foresight, and Recommendation views |
 | `/ward/[id]` | Deep-dive on a single ward — all four modules for that ward on one page |
 | `/compare` | Side-by-side comparison of any two wards |
-| `/departments` | Department performance rankings from governance data |
-| `/anomalies` | Currently flagged governance anomalies |
+| `/departments` | Department performance rankings from grievance data |
+| `/anomalies` | Currently flagged responsiveness anomalies |
 | `/assistant` | Natural language Q&A grounded in real ward metrics |
 | `/methodology` | Data sources, scoring formulas, and known limitations |
 
@@ -65,7 +65,7 @@ The platform is going to be looked at, not just used — so the visual identity 
 
 **One map, many views.** The map is the hero. Everything else supports it. Users spend most of their time on `/map`, so it needs to feel spacious, responsive, and legible.
 
-**Restrained palette, high signal.** Neutral background, muted UI chrome, and one accent colour used for emphasis. When ward colours carry actual meaning (a governance score, an accessibility rank), they need room to speak — that means no visual noise around them.
+**Restrained palette, high signal.** Neutral background, muted UI chrome, and one accent colour used for emphasis. When ward colours carry actual meaning (a responsiveness score, an accessibility rank), they need room to speak — that means no visual noise around them.
 
 **Typography does the heavy lifting.** A characterful display face for headlines and ward names paired with a clean, technical sans-serif for data and body text. Numbers should feel confident, not decorative.
 
@@ -81,7 +81,7 @@ The platform is going to be looked at, not just used — so the visual identity 
 
 | Dataset | Source | Coverage | Used for |
 |---|---|---|---|
-| BBMP Grievance Data | [OpenCity](https://data.opencity.in/dataset/bbmp-grievances-data) | 2020 – June 2025 | Governance module |
+| BBMP Grievance Data | [OpenCity](https://data.opencity.in/dataset/bbmp-grievances-data) | 2020 – June 2025 | Responsiveness module |
 | Ward Boundaries (GeoJSON) | [DataMeet Municipal Spatial Data](http://projects.datameet.org/Municipal_Spatial_Data/bangalore/) | 198 wards | All map rendering |
 | Schools | [KGIS school locations via OpenCity](https://data.opencity.in/dataset/bengaluru-schools) (official) | 6,515 schools, Bengaluru Urban district | Accessibility module |
 | Hospitals | OpenStreetMap via Overpass API | Bengaluru citywide | Accessibility module |
@@ -96,13 +96,13 @@ earlier one only after testing better against independent official data; the evi
 
 ### Known limitations
 - Grievance data ends June 2025 — roughly a year stale at launch
-- No explicit resolution-time field, and "Closed" status is self-reported and unverifiable — so Governance measures complaints left open (backlog), not whether closed ones were genuinely fixed
+- No explicit resolution-time field, and "Closed" status is self-reported and unverifiable — so Responsiveness measures complaints left open (backlog), not whether closed ones were genuinely fixed
 - Where people live *within* a ward comes from residential building volume (GHSL). Against ward census totals it
   allocates people between wards clearly better than area does, but its accuracy at the 200 m scale itself can't be
   checked against any official data. It assumes the same people per cubic metre of housing everywhere, so it likely
   undercounts dense informal settlements and overcounts spacious housing. GHSL only partly separates out factories and offices, so industrial estates and office parks still get some residents
 - Population data is 2011 Census with forward-estimated growth (the next Indian Census results are not expected until 2027–28). The boundary file's own population field is the 2001 Census, so it is not used for scoring
-- Hospitals still come from OpenStreetMap, which is incomplete: only 38% of BBMP's urban primary health centres appear in it. No official list covers private hospitals
+- Private hospitals come from OpenStreetMap, which is incomplete, and no official list covers them. OSM rarely records ownership, so a hospital is counted as public only if it is in the official KGIS health registry, tagged as government-run, or named as one (Government, ESI, BBMP, PHC, etc.); everything else is treated as private. A public hospital with an unusual name can land on the private side
 - Bus frequency comes from an unofficial, community-built GTFS feed
 - All modules use the old 198-ward BBMP structure, not the current GBA 369-ward system
 
@@ -111,10 +111,10 @@ earlier one only after testing better against independent official data; the evi
 ## Scoring methodology
 
 ### Accessibility Score (0–100)
-Per ward, per category (Schools, Hospitals, Transport, Parks), measured with **two-step floating catchment
+Per ward, per category (Schools, Public hospitals, Private hospitals, Transport, Parks), measured with **two-step floating catchment
 area (2SFCA)**, the standard accessibility measure in health and urban geography:
 1. Each facility's capacity is shared among everyone within reach of it, nearer people counting more
-   (Gaussian distance decay up to a catchment radius: schools 2 km, hospitals 5 km, parks 1 km,
+   (Gaussian distance decay up to a catchment radius: schools 2 km, hospitals (public and private) 5 km, parks 1 km,
    bus stops 800 m, metro 2 km).
 2. Each place where people live adds up its share of every facility within reach. "Places" are a 200 m grid:
    each ward's 2011 Census total is spread over its cells in proportion to residential building volume
@@ -125,10 +125,10 @@ The result is "facilities per 10,000 residents, as seen from where people actual
 crowding (many people sharing one facility) and reach (how far away it is), and ward boundaries don't act
 as walls. Supply is 1 per school, hospital or metro station, weekday departures per bus stop, and hectares
 per park. Each category is scaled 0–100 against the 95th-percentile ward. Transport = 65% bus + 35% metro,
-and the overall score is an equal 25% blend. The same model drives Foresight; the Recommendation Engine instead works to
+and the overall score is 25% schools, 12.5% public hospitals, 12.5% private hospitals, 25% parks and 25% transport (healthcare keeps the 25% share it had before the split). Public hospitals = the official KGIS health registry (PHCs, UPHCs, CHCs) plus government hospitals in OpenStreetMap; private = every other OpenStreetMap hospital. The same model drives Foresight; the Recommendation Engine instead works to
 walking-distance standards (below), because one more facility barely moves a crowding measure. Method and reasoning: `backend/access_model.py`.
 
-### Governance Score (0–100)
+### Responsiveness Score (0–100)
 Per ward:
 
 | Component | Weight | Description |
@@ -163,20 +163,13 @@ recomputes the score:
 4. **Infrastructure Risk** — 60% projected service shortfall (`100 − projected accessibility`) +
    40% service erosion (points of score lost to growth, P95-scaled).
 
-Runs on facility and census data only — the Governance Score is deliberately not an input, per the
+Runs on facility and census data only — the Responsiveness Score is deliberately not an input, per the
 note below. Each ward also carries plain-language **flags** (rapid growth, steep erosion, projected
 shortfall, slips behind the city, and per-category gaps) with a "what this means" explanation quoting
 the ward's own numbers and the citywide cutoff behind each one.
 
-### Livability Score (0–100)
-A simple average of the ward's Accessibility Score and Governance Score, shown as the map's default view for a quick citywide read.
-
-**Why it's kept as a simple, clearly-labelled average rather than the "real" score:** two wards can land on the same Livability Score for opposite reasons — one held back by poor governance despite good access, the other underserved despite being well-run. The blend is genuinely useful for a first glance, but it isn't where the analytical value of this platform lives, so it's never used as an input anywhere else in the system:
-
-- The **Recommendation Engine** runs on the Accessibility Score's underlying facility and population data directly, not the blend — placement decisions need to be about actual service gaps, not a number that could be low for governance reasons instead
-- The **Foresight module** runs on population growth and current infrastructure levels, independent of the Governance Score, since governance data is far more recent and volatile than the accessibility data it would otherwise be blended with
-
-Every ward page shows the Livability Score alongside its two components immediately — never on its own — so the "why" is always one glance away, in line with the platform's transparency principle below.
+### Why there is no combined score
+An earlier version averaged Accessibility and Responsiveness into a "Livability Score". It was removed in November 2026 as too simplistic: two wards could land on the same number for opposite reasons. The two scores are now always shown side by side, and neither feeds the other. The **Recommendation Engine** works from facility and population data, and **Foresight** from population growth and current infrastructure, neither of which uses grievance data, which is far more recent and volatile.
 
 Full formulas and per-component breakdowns live on the `/methodology` page.
 
@@ -252,7 +245,7 @@ cd frontend && python3 -m http.server 8080          # site on :8080
 ```
 
 `requirements.txt` is what the server alone needs (all a deploy installs). When the data changes, rerun the pipeline in order:
-`fetch_external_data.py` → `compute_accessibility.py` → `compute_foresight.py` → `precompute_recommendations.py` (plus the governance/livability scripts if the grievance data changed; `merge_grievance_data.py` also rebuilds the grievance summary).
+`fetch_external_data.py` → `compute_accessibility.py` → `compute_foresight.py` → `precompute_recommendations.py` (plus `compute_responsiveness.py`, `compute_departments.py` and `compute_anomalies.py` if the grievance data changed; `merge_grievance_data.py` also rebuilds the grievance summary).
 
 ---
 
@@ -269,7 +262,7 @@ bengaluru-urban-intelligence/
 ├── notebooks/
 │   ├── 01_data_cleaning.ipynb
 │   ├── 02_accessibility_scoring.ipynb
-│   ├── 03_governance_scoring.ipynb
+│   ├── 03_responsiveness_scoring.ipynb
 │   ├── 04_foresight_model.ipynb
 │   ├── 05_recommendation_engine.ipynb
 │   └── 06_anomaly_detection.ipynb
@@ -281,7 +274,7 @@ bengaluru-urban-intelligence/
 │   │                         #   small precomputed files, no pandas/numpy)
 │   ├── app.py                # API routes
 │   ├── scoring.py            # Read side for every score: Accessibility,
-│   │                         #   Governance, Livability, Foresight
+│   │                         #   Responsiveness, Foresight
 │   ├── recommender.py        # Recommendation engine (reads precomputed sequences)
 │   └── assistant.py          # Gemini API integration
 │
@@ -326,14 +319,13 @@ Set up the shared infrastructure both modules depend on.
 
 **Deliverable:** Users can click any ward and see how well-served it is.
 
-### Phase 3 — Governance module (Weeks 4–5.5)
-- Calculate Governance Scores per ward
-- Add governance layer toggle to the map
+### Phase 3 — Responsiveness module (Weeks 4–5.5)
+- Calculate Responsiveness Scores per ward
+- Add responsiveness layer toggle to the map
 - Build department rankings page
 - Build anomaly detection and the anomalies page
-- Calculate the Livability Score (average of Accessibility and Governance) and make it the map's default view, with the two components always one click away on the ward deep-dive page
 
-**Deliverable:** The map opens on Livability by default, with Accessibility and Governance available as toggles underneath.
+**Deliverable:** Responsiveness available as a map layer alongside Accessibility, with department rankings and anomalies pages.
 
 ### Phase 4 — AI Assistant (Weeks 5.5–6.5)
 - Wire up Gemini API on the backend
