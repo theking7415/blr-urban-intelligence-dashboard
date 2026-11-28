@@ -9,6 +9,7 @@ are implemented — see README.md § Project structure.
 
 Run locally with: .venv/bin/uvicorn backend.app:app --reload
 """
+import os
 from contextlib import asynccontextmanager
 
 from dotenv import load_dotenv
@@ -49,10 +50,16 @@ async def lifespan(_app):
 
 app = FastAPI(title="Bengaluru Urban Intelligence Platform API", lifespan=lifespan)
 
-# Wide open for local dev against the static frontend; tighten before deploy.
+# Which sites may call this API from a browser. Unset (local dev) = any site.
+# On Render, ALLOWED_ORIGINS is set in render.yaml to the GitHub Pages site,
+# comma-separated if there's more than one. An origin is scheme + host only,
+# e.g. https://theking7415.github.io (no repo path, no trailing slash).
+ALLOWED_ORIGINS = [
+    o.strip().rstrip("/") for o in os.environ.get("ALLOWED_ORIGINS", "*").split(",") if o.strip()
+]
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=ALLOWED_ORIGINS,
     allow_methods=["GET", "POST"],
     allow_headers=["*"],
 )

@@ -18,7 +18,8 @@
   let activeIndex = -1;  // keyboard-highlighted row, -1 = none
 
   // The list is a few KB and never changes at runtime, so fetch it once.
-  fetch(`${API_BASE}/api/wards/list`)
+  backendReady() // see config.js: waits out a sleeping server first
+    .then(() => fetch(`${API_BASE}/api/wards/list`))
     .then((res) => res.json())
     .then((data) => { wards = data; })
     .catch((err) => {

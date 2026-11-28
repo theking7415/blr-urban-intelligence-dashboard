@@ -1,0 +1,24 @@
+# Render Blueprint for the backend API (free plan).
+# Render dashboard → New → Blueprint → pick this repo; it reads this file.
+# Only the server's small dependency set is installed (requirements.txt);
+# the offline scripts' heavy libraries are never needed on the host.
+services:
+  - type: web
+    name: blr-urban-intelligence-api   # gives https://blr-urban-intelligence-api.onrender.com
+    runtime: python
+    plan: free
+    region: singapore                  # closest Render region to Bengaluru
+    branch: main
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn backend.app:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.13.3
+      # The GitHub Pages site (scheme + host only). Add more, comma-separated.
+      - key: ALLOWED_ORIGINS
+        value: https://theking7415.github.io
+      # Asked for once when the Blueprint is created; never stored in git.
+      - key: GEMINI_API_KEY
+        sync: false

@@ -151,6 +151,7 @@ document.getElementById("recommend-submit").addEventListener("click", async () =
   submitBtn.disabled = true;
   submitBtn.textContent = "Calculating…";
   try {
+    await backendReady(); // see config.js
     const res = await fetch(`${API_BASE}/api/recommend`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },

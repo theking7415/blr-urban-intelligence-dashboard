@@ -15,6 +15,7 @@ const FLAG_LABELS = {
 };
 
 async function fetchWithTimeout(url, timeoutMs = 10000) {
+  await backendReady(); // see config.js: waits out a sleeping server first
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {

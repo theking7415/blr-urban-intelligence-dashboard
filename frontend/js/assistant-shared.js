@@ -243,6 +243,7 @@ const AssistantShared = (() => {
   }
 
   async function fetchWithTimeout(url, options, timeoutMs) {
+    await backendReady(); // see config.js: waits out a sleeping server first
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
     try {

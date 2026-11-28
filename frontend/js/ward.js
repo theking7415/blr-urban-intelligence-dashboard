@@ -255,6 +255,7 @@ function render(wardFeature, accessibility, responsiveness, foresight) {
 // fetch JSON with a hard timeout so a backend that is up but slow to respond
 // doesn't leave the page hanging on "Loading…" indefinitely.
 async function fetchWithTimeout(url, timeoutMs = 12000) {
+  await backendReady(); // see config.js: waits out a sleeping server first
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {

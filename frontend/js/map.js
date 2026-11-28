@@ -218,6 +218,7 @@ statusRetry.addEventListener("click", loadMapData);
 // fetch JSON with a hard timeout — a backend that is up but slow to respond
 // (e.g. still starting) would otherwise leave the page hanging indefinitely.
 async function fetchJSON(url, timeoutMs = 8000) {
+  if (url.startsWith(API_BASE)) await backendReady(); // see config.js
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {

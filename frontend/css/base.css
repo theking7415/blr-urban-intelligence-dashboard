@@ -348,3 +348,25 @@ html, body {
 .impact-report__basis {
   color: var(--chrome-muted);
 }
+
+/* "Starting the server…" note from config.js backendReady(), shown while a
+   sleeping free-tier backend boots. Top-centre, under the topbar, so it
+   doesn't sit on the score legend (bottom-right) or assistant bubble
+   (bottom-left). */
+.wake-banner {
+  position: fixed;
+  top: calc(var(--topbar-height) + 12px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 3000;
+  max-width: min(520px, calc(100vw - 32px));
+  padding: 10px 16px;
+  border-radius: 8px;
+  background: var(--panel-bg);
+  color: var(--chrome);
+  border: 1px solid var(--accent);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15);
+  font-size: 0.9rem;
+  line-height: 1.4;
+  text-align: center;
+}
