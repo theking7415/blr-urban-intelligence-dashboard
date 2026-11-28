@@ -4,7 +4,7 @@
 # the offline scripts' heavy libraries are never needed on the host.
 services:
   - type: web
-    name: blr-urban-intelligence-api   # gives https://blr-urban-intelligence-api.onrender.com
+    name: blr-lens-api   # gives https://blr-lens-api.onrender.com
     runtime: python
     plan: free
     region: singapore                  # closest Render region to Bengaluru

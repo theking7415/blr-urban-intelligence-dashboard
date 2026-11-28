@@ -6,7 +6,7 @@
 // the pages talk to the local uvicorn; anywhere else (GitHub Pages) they talk
 // to the Render service. If Render gives the service a different URL than
 // this (it adds a suffix when the name is taken), change DEPLOYED_API_BASE.
-const DEPLOYED_API_BASE = "https://blr-urban-intelligence-api.onrender.com";
+const DEPLOYED_API_BASE = "https://blr-lens-api.onrender.com";
 const IS_LOCAL = ["localhost", "127.0.0.1", ""].includes(location.hostname);
 const API_BASE = IS_LOCAL ? "http://127.0.0.1:8000" : DEPLOYED_API_BASE;
 

@@ -58,7 +58,7 @@ from backend.scoring import (
 # check the daily quota before switching back.
 MODEL = "gemini-3.5-flash-lite"
 
-SYSTEM_PROMPT = """You are the AI Assistant for the Bengaluru Urban Intelligence Platform, \
+SYSTEM_PROMPT = """You are the AI Assistant for BLR Lens, \
 a civic data site covering all 198 BBMP wards (pre-2025 structure).
 
 Answer only using the CONTEXT DATA block you are given below the question — it contains the \

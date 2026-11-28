@@ -1,8 +1,8 @@
-# Bengaluru Urban Intelligence Platform
+# BLR Lens
 
 A decision-support website that measures how well Bengaluru's neighbourhoods are served — by schools, hospitals, transport, parks, and civic services — and recommends where the city should invest next.
 
-## Testing website link: http://127.0.0.1:8080/map.html
+## Live site: https://theking7415.github.io/blr-lens/ (local testing: http://127.0.0.1:8080/map.html)
 
 ---
 

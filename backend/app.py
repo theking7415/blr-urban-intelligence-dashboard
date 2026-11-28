@@ -48,7 +48,7 @@ async def lifespan(_app):
     yield
 
 
-app = FastAPI(title="Bengaluru Urban Intelligence Platform API", lifespan=lifespan)
+app = FastAPI(title="BLR Lens API", lifespan=lifespan)
 
 # Which sites may call this API from a browser. Unset (local dev) = any site.
 # On Render, ALLOWED_ORIGINS is set in render.yaml to the GitHub Pages site,
